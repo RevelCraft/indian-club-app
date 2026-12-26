@@ -15,7 +15,7 @@ async function home() {
   show(`<div class="page">
     ${topbar('Clubs')}
     ${routines.length ? `<div class="list">${routines.map(r => `<div class="item">
-        <button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b><small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small></button>
+        <button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b><small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'}${r.rounds > 1 ? ` · ${r.rounds} rounds` : ''} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small></button>
         <button class="icon-btn" data-a="copy" data-v="${r.id}" aria-label="Copy ${esc(r.name)}">${icon.repeat}</button>
         <button class="icon-btn stop" data-a="del" data-v="${r.id}" aria-label="Delete ${esc(r.name)}">${icon.trash}</button></div>`).join('')}</div>`
       : `<div class="empty"><p class="eyebrow">Indian clubs</p><h1 class="hero">Build your first routine</h1><p class="muted">Chain movements in any order, each with a time or rep target.</p></div>`}
@@ -40,6 +40,7 @@ async function home() {
 
 // ---------- routine editor ----------
 function editor(r) {
+  r.rounds ||= 1;
   const original = JSON.stringify(r);
   let lib = [];
   const nameOf = s => lib.find(m => m.id === s.movementId)?.name || s.name;
@@ -61,6 +62,10 @@ function editor(r) {
         <button class="icon-btn stop" data-a="rm" data-v="${i}" aria-label="Remove">${icon.close}</button>
       </div></div>`).join('')}</div>
     <button class="btn secondary" data-a="add">Add movement</button>
+    <div class="rounds"><span><b>Rounds</b><small>Times through the whole list</small></span>
+      <button class="step" data-a="rounds" data-v="-1" aria-label="Fewer rounds">−</button>
+      <b id="rcount" class="tnum">${r.rounds || 1}</b>
+      <button class="step" data-a="rounds" data-v="1" aria-label="More rounds">+</button></div>
     <div class="foot-space"></div>
     <div class="sticky-foot"><button class="btn primary xl" data-a="save">Save routine</button></div>
   </div>`, actions, { back: leave, instant });
@@ -69,6 +74,7 @@ function editor(r) {
   const redraw = () => { const y = scrollY; draw(); scrollTo(0, y); };
   const actions = {
     back: leave,
+    rounds: d => { r.rounds = Math.max(1, Math.min(20, (r.rounds || 1) + +d)); $('rcount').textContent = r.rounds; },
     up: i => move(+i, +i - 1),
     down: i => move(+i, +i + 1),
     dup: i => { r.steps.splice(+i + 1, 0, { ...r.steps[+i], id: uid() }); redraw(); },
