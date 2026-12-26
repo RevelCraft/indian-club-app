@@ -1,0 +1,167 @@
+import { db } from './db.js';
+import { show, sheet, closeSheet, confirmSheet, initUI, icon, toast } from './ui.js';
+import { SIDES, STARTERS, uid, esc, stepText, copyName } from './logic.js';
+
+const byName = (a, b) => a.name.localeCompare(b.name);
+const movements = async () => (await db.all('movements')).sort((a, b) => a.order - b.order);
+const topbar = (title, back) => `<div class="topbar">${back ? `<button class="icon-btn" data-a="back" aria-label="Back">${icon.back}</button>` : ''}<span class="brand">${title}</span>${back ? '' : `<button class="icon-btn" data-a="library" aria-label="Movements">${icon.list}</button>`}</div>`;
+const $ = id => document.getElementById(id);
+
+// ---------- home ----------
+async function home() {
+  const routines = (await db.all('routines')).sort(byName);
+  const names = new Map((await db.all('movements')).map(m => [m.id, m.name]));
+  const find = id => routines.find(r => r.id === id);
+  show(`<div class="page">
+    ${topbar('Clubs')}
+    ${routines.length ? `<div class="list">${routines.map(r => `<div class="item">
+        <button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b><small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small></button>
+        <button class="icon-btn" data-a="copy" data-v="${r.id}" aria-label="Copy ${esc(r.name)}">${icon.repeat}</button>
+        <button class="icon-btn stop" data-a="del" data-v="${r.id}" aria-label="Delete ${esc(r.name)}">${icon.trash}</button></div>`).join('')}</div>`
+      : `<div class="empty"><p class="eyebrow">Indian clubs</p><h1 class="hero">Build your first routine</h1><p class="muted">Chain movements in any order, each with a time or rep target.</p></div>`}
+    <div class="foot-space"></div>
+    <div class="sticky-foot"><button class="btn primary xl" data-a="create">New routine</button></div>
+  </div>`, {
+    library: () => library(),
+    create: () => editor({ id: uid(), name: '', steps: [] }),
+    edit: id => editor(structuredClone(find(id))),
+    copy: async id => {
+      const r = find(id);
+      await db.put('routines', { ...r, id: uid(), name: copyName(r.name, routines.map(x => x.name)) });
+      toast('Routine copied'); home();
+    },
+    del: async id => {
+      const r = find(id);
+      if (!await confirmSheet({ title: 'Delete routine?', body: `"${esc(r.name)}" will be removed.`, yes: 'Delete', danger: true })) return;
+      await db.remove('routines', r); home();
+    },
+  });
+}
+
+// ---------- routine editor ----------
+function editor(r) {
+  const original = JSON.stringify(r);
+  let lib = [];
+  const nameOf = s => lib.find(m => m.id === s.movementId)?.name || s.name;
+  const dirty = () => JSON.stringify(r) !== original;
+
+  const leave = async () => {
+    if (dirty() && !await confirmSheet({ title: 'Discard changes?', yes: 'Discard', no: 'Keep editing', danger: true })) return;
+    home();
+  };
+  const draw = (instant = true) => show(`<div class="page">
+    ${topbar(JSON.parse(original).steps.length ? 'Edit routine' : 'New routine', true)}
+    <label class="field name-field"><span>Name</span><input id="rname" type="text" maxlength="60" placeholder="Morning flow" value="${esc(r.name)}"></label>
+    <div class="list">${r.steps.map((s, i) => `<div class="step-card">
+      <button class="item-main" data-a="change" data-v="${i}"><b>${i + 1}. ${esc(nameOf(s))}</b><small>${stepText(s)}</small></button>
+      <div class="step-tools">
+        <button class="icon-btn" data-a="up" data-v="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>${icon.up}</button>
+        <button class="icon-btn" data-a="down" data-v="${i}" aria-label="Move down" ${i < r.steps.length - 1 ? '' : 'disabled'}>${icon.down}</button>
+        <button class="icon-btn" data-a="dup" data-v="${i}" aria-label="Repeat">${icon.repeat}</button>
+        <button class="icon-btn stop" data-a="rm" data-v="${i}" aria-label="Remove">${icon.close}</button>
+      </div></div>`).join('')}</div>
+    <button class="btn secondary" data-a="add">Add movement</button>
+    <div class="foot-space"></div>
+    <div class="sticky-foot"><button class="btn primary xl" data-a="save">Save routine</button></div>
+  </div>`, actions, { back: leave, instant });
+
+  const move = (i, to) => { r.steps.splice(to, 0, ...r.steps.splice(i, 1)); draw(); };
+  const redraw = () => { const y = scrollY; draw(); scrollTo(0, y); };
+  const actions = {
+    back: leave,
+    up: i => move(+i, +i - 1),
+    down: i => move(+i, +i + 1),
+    dup: i => { r.steps.splice(+i + 1, 0, { ...r.steps[+i], id: uid() }); redraw(); },
+    rm: i => { r.steps.splice(+i, 1); redraw(); },
+    add: () => sheet(`<h3>Add movement</h3><div class="pick">${lib.map(m => `<button class="btn secondary" data-a="m" data-v="${m.id}">${esc(m.name)}</button>`).join('') || '<p class="muted">Your library is empty. Add a movement from the home screen.</p>'}</div>`,
+      { m: id => {
+        const m = lib.find(x => x.id === id), prev = r.steps.at(-1);
+        stepSheet(m.name, m.sides, { id: uid(), movementId: m.id, name: m.name, side: m.sides.includes('both') ? 'both' : m.sides[0], mode: prev?.mode || 'time', value: prev?.value || 30 }, s => { r.steps.push(s); redraw(); });
+      } }),
+    change: i => {
+      const s = r.steps[+i], m = lib.find(x => x.id === s.movementId);
+      stepSheet(nameOf(s), m?.sides || [s.side], { ...s }, out => { r.steps[+i] = out; redraw(); });
+    },
+    save: async () => {
+      r.name = r.name.trim();
+      if (!r.name) { toast('Name your routine'); return $('rname').focus(); }
+      if (!r.steps.length) return toast('Add at least one movement');
+      r.steps.forEach(s => s.name = nameOf(s));
+      await db.put('routines', r); toast('Saved'); home();
+    },
+  };
+  movements().then(m => {
+    lib = m; draw(false);
+  });
+  $('app').oninput = e => { if (e.target.id === 'rname') r.name = e.target.value; };
+}
+
+// Side and target for one step.
+function stepSheet(title, sides, s, done) {
+  if (!sides.includes(s.side)) s.side = sides[0];
+  const remembered = { time: 30, reps: 10, [s.mode]: s.value };
+  const step = () => s.mode === 'time' ? 5 : 1;
+  const read = () => { const v = Math.round(+$('val')?.value); if (v > 0) s.value = Math.min(v, 3600); };
+  const draw = () => sheet(`<h3>${esc(title)}</h3>
+    ${sides.length > 1 ? `<div class="seg">${sides.map(k => `<button class="${k === s.side ? 'on' : ''}" data-a="side" data-v="${k}">${SIDES[k]}</button>`).join('')}</div>` : `<p class="muted">${SIDES[s.side]}</p>`}
+    <div class="seg"><button class="${s.mode === 'time' ? 'on' : ''}" data-a="mode" data-v="time">Time</button><button class="${s.mode === 'reps' ? 'on' : ''}" data-a="mode" data-v="reps">Reps</button></div>
+    <div class="stepper big"><button class="step" data-a="adj" data-v="-1">−${step()}</button><input id="val" class="num tnum" type="number" inputmode="numeric" min="1" value="${s.value}"><button class="step" data-a="adj" data-v="1">+${step()}</button></div>
+    <p class="muted center">${s.mode === 'time' ? 'seconds' : s.side === 'alt' || s.side === 'both' ? 'reps each arm' : 'reps'}</p>
+    <button class="btn primary" data-a="ok">Done</button>`, {
+    side: k => { read(); s.side = k; draw(); },
+    mode: k => { read(); remembered[s.mode] = s.value; s.mode = k; s.value = remembered[k]; draw(); },
+    adj: d => { read(); s.value = Math.max(1, Math.min(3600, s.value + d * step())); $('val').value = s.value; },
+    ok: () => { read(); closeSheet(); done(s); },
+  });
+  draw();
+}
+
+// ---------- movement library ----------
+async function library() {
+  const lib = await movements();
+  show(`<div class="page">
+    ${topbar('Movements', true)}
+    <div class="list">${lib.map(m => `<div class="item">
+      <button class="item-main" data-a="edit" data-v="${m.id}"><b>${esc(m.name)}</b><small>${m.sides.map(k => SIDES[k]).join(' · ')}</small></button>
+      <button class="icon-btn stop" data-a="del" data-v="${m.id}" aria-label="Remove ${esc(m.name)}">${icon.trash}</button></div>`).join('')}</div>
+    <div class="foot-space"></div>
+    <div class="sticky-foot"><button class="btn primary xl" data-a="add">Add movement</button></div>
+  </div>`, {
+    back: () => home(),
+    add: () => movementSheet({ id: uid(), name: '', sides: Object.keys(SIDES), order: Date.now() }, lib),
+    edit: id => movementSheet(lib.find(m => m.id === id), lib),
+    del: async id => {
+      const m = lib.find(x => x.id === id);
+      const used = (await db.all('routines')).filter(r => r.steps.some(s => s.movementId === id)).length;
+      if (!await confirmSheet({ title: 'Remove movement?', body: used ? `"${esc(m.name)}" stays in the ${used} routine${used === 1 ? '' : 's'} that already use${used === 1 ? 's' : ''} it.` : `"${esc(m.name)}" will be removed.`, yes: 'Remove', danger: true })) return;
+      await db.remove('movements', m); library();
+    },
+  }, { back: home });
+}
+function movementSheet(m, lib) {
+  const isNew = !lib.includes(m);
+  sheet(`<h3>${isNew ? 'Add movement' : 'Edit movement'}</h3>
+    <label class="field"><span>Name</span><input id="mname" type="text" maxlength="60" value="${esc(m.name)}"></label>
+    <div>${Object.entries(SIDES).map(([k, label]) => `<label class="check"><input type="checkbox" value="${k}" ${m.sides.includes(k) ? 'checked' : ''}>${label}</label>`).join('')}</div>
+    <button class="btn primary" data-a="ok">Save</button>`, {
+    ok: async () => {
+      const name = $('mname').value.trim();
+      const sides = [...document.querySelectorAll('#sheet .check input:checked')].map(x => x.value);
+      if (!name) return toast('Name the movement');
+      if (!sides.length) return toast('Pick at least one side option');
+      if (lib.some(x => x.id !== m.id && x.name.toLowerCase() === name.toLowerCase())) return toast('That name already exists');
+      await db.put('movements', { ...m, name, sides });
+      closeSheet(); library();
+    },
+  });
+}
+
+async function seed() {
+  if (await db.get('seeded')) return;
+  for (const m of STARTERS) await db.put('movements', m);
+  await db.set('seeded', true);
+}
+
+initUI();
+seed().then(home);
+navigator.storage?.persist?.();

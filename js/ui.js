@@ -1,0 +1,76 @@
+// Shared UI helpers: screen transitions, delegated actions, bottom sheets.
+const app = () => document.getElementById('app');
+
+let backFn = null;
+const guard = () => { if (!history.state?.guard) history.pushState({ guard: 1 }, ''); };
+window.addEventListener('popstate', () => {
+  if (document.getElementById('sheet').classList.contains('open')) { guard(); sheetActions.__close(); }
+  else if (backFn) { guard(); backFn(); }
+  else history.back();
+});
+
+export function show(html, actions = {}, { back = null, instant = false } = {}) {
+  const root = app();
+  backFn = back; if (back) guard();
+  const swap = () => {
+    root.innerHTML = html;
+    root._actions = actions;
+    root.classList.remove('out'); root.classList.add('in');
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('in')));
+    window.scrollTo(0, 0);
+  };
+  if (instant) { root.innerHTML = html; root._actions = actions; return; }
+  if (root.innerHTML) { root.classList.add('out'); setTimeout(swap, 140); } else swap();
+}
+
+// One click listener for the app root and one for the sheet layer.
+function delegate(el, getActions) {
+  el.addEventListener('click', e => {
+    const t = e.target.closest('[data-a]');
+    if (!t || !el.contains(t)) return;
+    const fn = getActions()?.[t.dataset.a];
+    if (fn) fn(t.dataset.v, t, e);
+  });
+}
+export function initUI() {
+  delegate(app(), () => app()._actions);
+  delegate(document.getElementById('sheet'), () => sheetActions);
+}
+
+let sheetActions = {};
+export function sheet(html, actions = {}, after) {
+  const layer = document.getElementById('sheet');
+  layer.innerHTML = `<div class="scrim" data-a="__close"></div><div class="panel">${html}</div>`;
+  sheetActions = { __close: closeSheet, ...actions };
+  layer.classList.add('open');
+  after && after(layer.querySelector('.panel'));
+}
+export function closeSheet() {
+  const layer = document.getElementById('sheet');
+  layer.classList.remove('open');
+  setTimeout(() => { if (!layer.classList.contains('open')) layer.innerHTML = ''; }, 260);
+}
+export function confirmSheet({ title, body = '', yes, no = 'Cancel', danger = false }) {
+  return new Promise(res => {
+    sheet(`<h3>${title}</h3>${body ? `<p class="muted">${body}</p>` : ''}
+      <button class="btn ${danger ? 'danger' : 'primary'}" data-a="y">${yes}</button>
+      <button class="btn ghost" data-a="n">${no}</button>`,
+      { y: () => { closeSheet(); res(true); }, n: () => { closeSheet(); res(false); }, __close: () => { closeSheet(); res(false); } });
+  });
+}
+export function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200);
+}
+
+export const icon = {
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  up: '<svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg>',
+  down: '<svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>',
+  repeat: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>',
+  close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>',
+  list: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+};

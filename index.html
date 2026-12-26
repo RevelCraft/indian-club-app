@@ -4,141 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0E0E10">
-<title>Clubs: phone test</title>
+<title>Clubs</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<style>
-@font-face { font-family: Inter; src: url(fonts/inter.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
-* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-body { background: #0E0E10; color: #F2F2F3; font-family: Inter, system-ui, sans-serif; line-height: 1.4; }
-main { max-width: 480px; margin: 0 auto; min-height: 100dvh; padding: 24px 20px; display: flex; flex-direction: column; gap: 16px; }
-.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #6A6A70; }
-h1 { font-size: 32px; letter-spacing: -.03em; line-height: 1.1; }
-p { color: #A1A1A8; }
-#time { font-size: 112px; font-weight: 800; letter-spacing: -.05em; text-align: center; font-variant-numeric: tabular-nums; }
-#cue { font-size: 28px; font-weight: 700; text-align: center; min-height: 80px; }
-dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; background: #151518; border: 1px solid #26262A; border-radius: 20px; padding: 16px; }
-dt { color: #A1A1A8; } dd { font-weight: 650; text-align: right; }
-.foot { margin-top: auto; display: grid; gap: 10px; }
-button { font: inherit; font-size: 22px; font-weight: 700; height: 104px; border: 0; border-radius: 24px; background: #0A84FF; color: #fff; }
-button.second { height: 60px; font-size: 17px; background: #1C1C1F; border: 1px solid #2E2E33; }
-</style>
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<main>
-  <div class="eyebrow">Step 1 of 6</div>
-  <h1>Music test 2</h1>
-  <p>Start music on your phone, come back here and tap Start. Listen for 3 cues. Your music should get quieter during each one, then come back up.</p>
-  <div id="time">0:45</div>
-  <div id="cue" aria-live="polite"></div>
-  <dl>
-    <dt>Screen lock held</dt><dd id="wake">Not yet</dd>
-    <dt>Cues sent</dt><dd id="sent">0</dd>
-    <dt>Cues your phone started</dt><dd id="spoke">0</dd>
-    <dt>Speech error</dt><dd id="err">None</dd>
-    <dt>Times the app left the screen</dt><dd id="hid">0</dd>
-  </dl>
-  <div class="foot">
-    <button id="go">Start</button>
-    <button id="stop" class="second">Stop</button>
-  </div>
-</main>
-<script>
-const $ = id => document.getElementById(id);
-const CUES = [
-  'Your next movement is pendulum swing. Both clubs. 30 seconds.',
-  'Your next movement is inward circle. Alternating. 10 reps each arm.',
-  'Weight change. 2 pounds per club.',
-  'Your next movement is shield cast. Left side. 45 seconds.',
-  'Your next movement is reverse mill. Right side. 8 reps.',
-  'Your next movement is parallel swing. Both clubs. 1 minute.'
-];
-const LENGTH = 45, GAP = 15;
-
-// Chrome on Android treats audio files under 5 seconds as brief sounds that lower other apps' volume.
-// A looping 3 second tone holds that state for as long as the voice is talking.
-function duckFile() {
-  const rate = 8000, n = rate * 3, v = new DataView(new ArrayBuffer(44 + n * 2));
-  const text = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
-  text(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); text(8, 'WAVEfmt ');
-  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-  text(36, 'data'); v.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * 100 * i / rate) * 60, true);
-  return URL.createObjectURL(new Blob([v], { type: 'audio/wav' }));
-}
-const duckUrl = duckFile();
-let player, safety;
-// Pausing alone keeps the music low. Removing the source tells Android the sound is gone.
-function unduck() {
-  clearTimeout(safety);
-  if (!player) return;
-  player.pause(); player.removeAttribute('src'); player.load(); player = null;
-}
-function duck() {
-  unduck();
-  player = new Audio(duckUrl);
-  player.loop = true;
-  player.play().catch(e => $('err').textContent = e.name);
-  safety = setTimeout(unduck, 12000);
-}
-let timer, lock, audio, start, next, sent, spoke, hidden, running = false, current;
-
-function beep() {
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.frequency.value = 1800; g.gain.value = .5;
-  o.connect(g).connect(audio.destination);
-  o.start(); o.stop(audio.currentTime + .15);
-}
-function say(text) {
-  $('cue').textContent = text;
-  $('sent').textContent = ++sent;
-  if (!('speechSynthesis' in window)) { $('err').textContent = 'Not supported'; return; }
-  speechSynthesis.cancel();
-  current = new SpeechSynthesisUtterance(text);
-  current.lang = 'en-US';
-  current.onstart = () => $('spoke').textContent = ++spoke;
-  current.onerror = e => { $('err').textContent = e.error; unduck(); };
-  current.onend = unduck;
-  speechSynthesis.speak(current);
-}
-async function wake() {
-  try {
-    lock = await navigator.wakeLock.request('screen');
-    $('wake').textContent = 'Yes';
-    lock.onrelease = () => $('wake').textContent = 'Released';
-  } catch { $('wake').textContent = 'Failed'; }
-}
-function halt() {
-  running = false; clearInterval(timer);
-  if (lock) lock.release();
-  $('go').textContent = 'Start';
-}
-function tick() {
-  const t = Math.floor((Date.now() - start) / 1000), left = Math.max(0, LENGTH - t);
-  $('time').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
-  if (next * GAP < LENGTH && t >= next * GAP) {
-    duck();
-    const c = CUES[next++];
-    setTimeout(() => { if (running) { beep(); setTimeout(() => running && say(c), 300); } }, 400);
-  }
-  if (!left) { halt(); unduck(); $('cue').textContent = 'Test complete'; }
-}
-$('go').onclick = () => {
-  halt();
-  running = true; next = sent = spoke = hidden = 0; start = Date.now();
-  $('sent').textContent = $('spoke').textContent = $('hid').textContent = 0;
-  $('err').textContent = 'None';
-  $('go').textContent = 'Restart';
-  audio = audio || new AudioContext(); audio.resume();
-  speechSynthesis.cancel();
-  wake(); tick(); timer = setInterval(tick, 250);
-};
-$('stop').onclick = () => { halt(); unduck(); if ('speechSynthesis' in window) speechSynthesis.cancel(); $('cue').textContent = 'Stopped'; };
-document.addEventListener('visibilitychange', () => {
-  if (!running) return;
-  if (document.visibilityState === 'hidden') $('hid').textContent = ++hidden; else wake();
-});
-</script>
+<main id="app"></main>
+<div id="sheet"></div>
+<div id="toast"></div>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
