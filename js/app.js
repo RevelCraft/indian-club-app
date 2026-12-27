@@ -1,5 +1,6 @@
 import { db } from './db.js';
 import { show, sheet, closeSheet, confirmSheet, initUI, icon, toast } from './ui.js';
+import { dragSort } from './drag.js';
 import { SIDES, STARTERS, uid, esc, stepText, copyName } from './logic.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name);
@@ -53,14 +54,12 @@ function editor(r) {
   const draw = (instant = true) => show(`<div class="page">
     ${topbar(JSON.parse(original).steps.length ? 'Edit routine' : 'New routine', true)}
     <label class="field name-field"><span>Name</span><input id="rname" type="text" maxlength="60" placeholder="Morning flow" value="${esc(r.name)}"></label>
-    <div class="list">${r.steps.map((s, i) => `<div class="step-card">
+    <div class="list" id="steps">${r.steps.map((s, i) => `<div class="step-card">
+      <button class="grip" data-i="${i}" aria-label="Drag to reorder ${esc(nameOf(s))}">${icon.grip}</button>
       <button class="item-main" data-a="change" data-v="${i}"><b>${i + 1}. ${esc(nameOf(s))}</b><small>${stepText(s)}</small></button>
-      <div class="step-tools">
-        <button class="icon-btn" data-a="up" data-v="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>${icon.up}</button>
-        <button class="icon-btn" data-a="down" data-v="${i}" aria-label="Move down" ${i < r.steps.length - 1 ? '' : 'disabled'}>${icon.down}</button>
-        <button class="icon-btn" data-a="dup" data-v="${i}" aria-label="Repeat">${icon.repeat}</button>
-        <button class="icon-btn stop" data-a="rm" data-v="${i}" aria-label="Remove">${icon.close}</button>
-      </div></div>`).join('')}</div>
+      <button class="icon-btn" data-a="dup" data-v="${i}" aria-label="Repeat">${icon.repeat}</button>
+      <button class="icon-btn stop" data-a="rm" data-v="${i}" aria-label="Remove">${icon.close}</button>
+    </div>`).join('')}</div>
     <button class="btn secondary" data-a="add">Add movement</button>
     <div class="rounds"><span><b>Rounds</b><small>Times through the whole list</small></span>
       <button class="step" data-a="rounds" data-v="-1" aria-label="Fewer rounds">−</button>
@@ -70,13 +69,14 @@ function editor(r) {
     <div class="sticky-foot"><button class="btn primary xl" data-a="save">Save routine</button></div>
   </div>`, actions, { back: leave, instant });
 
-  const move = (i, to) => { r.steps.splice(to, 0, ...r.steps.splice(i, 1)); draw(); };
-  const redraw = () => { const y = scrollY; draw(); scrollTo(0, y); };
+  const move = (i, to) => { r.steps.splice(to, 0, ...r.steps.splice(i, 1)); redraw(); };
+  const redraw = () => {
+    const y = scrollY; draw(); scrollTo(0, y);
+    dragSort($('steps'), move);
+  };
   const actions = {
     back: leave,
     rounds: d => { r.rounds = Math.max(1, Math.min(20, (r.rounds || 1) + +d)); $('rcount').textContent = r.rounds; },
-    up: i => move(+i, +i - 1),
-    down: i => move(+i, +i + 1),
     dup: i => { r.steps.splice(+i + 1, 0, { ...r.steps[+i], id: uid() }); redraw(); },
     rm: i => { r.steps.splice(+i, 1); redraw(); },
     add: () => sheet(`<h3>Add movement</h3><div class="pick">${lib.map(m => `<button class="btn secondary" data-a="m" data-v="${m.id}">${esc(m.name)}</button>`).join('') || '<p class="muted">Your library is empty. Add a movement from the home screen.</p>'}</div>`,
@@ -97,7 +97,7 @@ function editor(r) {
     },
   };
   movements().then(m => {
-    lib = m; draw(false);
+    lib = m; redraw();
   });
   $('app').oninput = e => { if (e.target.id === 'rname') r.name = e.target.value; };
 }

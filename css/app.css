@@ -88,11 +88,13 @@ input[type=date] { color-scheme: dark; }
 .item-main { flex: 1; min-width: 0; text-align: left; padding: 10px 8px 10px 16px; }
 .item-main b { display: block; font-size: 17px; overflow-wrap: anywhere; }
 .item-main small { display: block; color: var(--t3); font-size: 13px; margin-top: 2px; }
-.step-card { background: var(--s1); border: 1px solid var(--line); border-radius: 18px; }
-.step-card .item-main { width: 100%; padding: 14px 16px 6px; }
+.step-card { display: flex; align-items: center; padding-right: 6px; background: var(--s1); border: 1px solid var(--line); border-radius: 18px; }
+.step-card .item-main { padding: 14px 8px 14px 2px; }
 .step-card .item-main small { color: var(--t2); font-size: 15px; }
-.step-tools { display: flex; justify-content: flex-end; gap: 4px; padding: 0 8px 6px; }
-.step-tools .icon-btn:disabled { opacity: .25; }
+.step-card .icon-btn { flex-shrink: 0; }
+.grip { align-self: stretch; width: 52px; flex-shrink: 0; display: grid; place-items: center; color: var(--t3); touch-action: none; cursor: grab; }
+.sorting .step-card { transition: transform .15s var(--ease); }
+.sorting .step-card.lifted { transition: none; position: relative; z-index: 2; background: var(--s2); border-color: var(--acc); box-shadow: 0 16px 32px rgba(0,0,0,.55); }
 .icon-btn.stop { color: var(--stop); }
 .panel { max-height: 90dvh; overflow-y: auto; }
 .pick { display: grid; gap: 8px; }
