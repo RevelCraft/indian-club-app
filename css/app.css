@@ -148,3 +148,12 @@ input[type=date] { color-scheme: dark; }
 .sum-row em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--warn); white-space: nowrap; }
 .sum-head { text-align: center; padding: 20px 0 24px; }
 .sum-time { font-size: 60px; font-weight: 700; letter-spacing: -.04em; line-height: 1.05; margin-bottom: 6px; }
+.hist-row { display: flex; width: 100%; text-align: left; background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+.hist-row:active { background: var(--s2); }
+.hist-row > span { min-width: 0; }
+.hist-row b { display: block; font-size: 17px; overflow-wrap: anywhere; }
+.hist-row small { display: block; color: var(--t3); font-size: 13px; margin-top: 2px; }
+.hist-row i { font-style: normal; color: var(--warn); font-weight: 600; }
+.hist-row .note-line { color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notes textarea { resize: vertical; min-height: 96px; }
+.round-head { margin: 10px 0 0; }

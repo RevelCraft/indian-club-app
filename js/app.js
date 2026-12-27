@@ -1,12 +1,13 @@
 import { db } from './db.js';
 import { show, sheet, closeSheet, confirmSheet, initUI, icon, toast } from './ui.js';
+import { historyScreen } from './history.js';
 import { askStart } from './start.js';
 import { dragSort } from './drag.js';
 import { SIDES, STARTERS, uid, esc, stepText, copyName } from './logic.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 const movements = async () => (await db.all('movements')).sort((a, b) => a.order - b.order);
-const topbar = (title, back) => `<div class="topbar">${back ? `<button class="icon-btn" data-a="back" aria-label="Back">${icon.back}</button>` : ''}<span class="brand">${title}</span>${back ? '' : `<button class="icon-btn" data-a="library" aria-label="Movements">${icon.list}</button><button class="icon-btn" data-a="settings" aria-label="Settings">${icon.gear}</button>`}</div>`;
+const topbar = (title, back) => `<div class="topbar">${back ? `<button class="icon-btn" data-a="back" aria-label="Back">${icon.back}</button>` : ''}<span class="brand">${title}</span>${back ? '' : `<button class="icon-btn" data-a="history" aria-label="History">${icon.history}</button><button class="icon-btn" data-a="library" aria-label="Movements">${icon.list}</button><button class="icon-btn" data-a="settings" aria-label="Settings">${icon.gear}</button>`}</div>`;
 const $ = id => document.getElementById(id);
 
 // ---------- home ----------
@@ -25,6 +26,7 @@ async function home() {
     <div class="foot-space"></div>
     <div class="sticky-foot"><button class="btn primary xl" data-a="create">New routine</button></div>
   </div>`, {
+    history: () => historyScreen(home),
     library: () => library(),
     settings: () => settings(),
     start: id => askStart(find(id), home),

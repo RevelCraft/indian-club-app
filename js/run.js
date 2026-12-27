@@ -2,6 +2,7 @@
 import { db } from './db.js';
 import { show, confirmSheet, closeSheet, icon } from './ui.js';
 import { SIDES, uid, esc, clock, targetText, lbText, announcement } from './logic.js';
+import { itemList, notesField, keepNotes } from './history.js';
 import { cue, say, hush, unlockAudio, setMuted, isMuted } from './audio.js';
 
 let R = null; // the run in progress
@@ -157,14 +158,15 @@ function draw() {
 
 function summary(log, onExit) {
   const done = log.items.filter(x => x.status === 'done').length;
-  const label = { done: '', skipped: 'Skipped', partial: 'Ended early' };
   show(`<div class="page">
     <div class="sum-head"><p class="eyebrow">${log.status === 'done' ? 'Routine complete' : 'Ended early'}</p>
       <div class="sum-time tnum">${clock(log.durationSec)}</div><p class="muted">${esc(log.routineName)} · ${done} movement${done === 1 ? '' : 's'} done</p></div>
-    <div class="list">${log.items.map(x => `<div class="sum-row ${x.status}"><span><b>${esc(x.name)}</b><small>${SIDES[x.side]} · ${targetText(x)} · ${x.weight} lb</small></span><em>${label[x.status]}</em></div>`).join('')}</div>
+    ${notesField(log)}
+    <div class="mt">${itemList(log)}</div>
     <div class="foot-space"></div>
-    <div class="sticky-foot"><button class="btn primary xl" data-a="ok">Finish</button></div>
+    <div class="sticky-foot"><button class="btn primary xl" data-a="ok">Save</button></div>
   </div>`, { ok: onExit }, { back: onExit, instant: true });
+  keepNotes(log);
 }
 
 // ---------- phone ----------
