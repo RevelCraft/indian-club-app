@@ -1,6 +1,6 @@
 // Past sessions, and the pieces the end-of-routine screen shares with them.
 import { db } from './db.js';
-import { show, icon } from './ui.js';
+import { show, confirmSheet, icon } from './ui.js';
 import { SIDES, esc, clock, targetText, lbText } from './logic.js';
 
 const when = t => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
@@ -49,6 +49,13 @@ function detail(log, back) {
     ${notesField(log)}
     <p class="eyebrow mt">Movements</p>
     ${log.items.length ? itemList(log) : '<p class="muted">No movements logged.</p>'}
-  </div>`, { back }, { back });
+    <button class="btn danger-ghost mt" data-a="del">Delete session</button>
+  </div>`, {
+    back,
+    del: async () => {
+      if (!await confirmSheet({ title: 'Delete session?', body: `${esc(log.routineName)}, ${when(log.startedAt)} at ${time(log.startedAt)}. Its notes go with it.`, yes: 'Delete', danger: true })) return;
+      await db.remove('sessions', log); back();
+    },
+  }, { back });
   keepNotes(log);
 }
