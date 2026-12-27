@@ -25,3 +25,26 @@ export function copyName(name, taken) {
   while (taken.includes(n)) n = `${name} copy ${i++}`;
   return n;
 }
+
+export const lbText = w => `${w} pound${w === 1 ? '' : 's'}`;
+const spokenTime = sec => [[Math.floor(sec / 60), 'minute'], [sec % 60, 'second']]
+  .filter(([n]) => n).map(([n, u]) => `${n} ${u}${n === 1 ? '' : 's'}`).join(' ');
+const SPOKEN_SIDES = { left: 'Left side', right: 'Right side', both: 'Both clubs', alt: 'Alternating' };
+
+// The whole run, one entry per movement performed. `weights` is per step and repeats every round.
+export function buildQueue(routine, weights, names) {
+  const rounds = routine.rounds || 1;
+  return Array.from({ length: rounds }, (_, r) => routine.steps.map((s, i) => ({
+    name: names.get(s.movementId) || s.name, movementId: s.movementId, side: s.side, mode: s.mode, value: s.value,
+    weight: weights[i], round: r + 1, rounds, first: i === 0,
+  }))).flat();
+}
+export function announcement(it, weightChanged) {
+  return [
+    it.first && it.rounds > 1 ? `Round ${it.round} of ${it.rounds}` : '',
+    `Your next movement is ${it.name}`,
+    SPOKEN_SIDES[it.side],
+    it.mode === 'time' ? spokenTime(it.value) : targetText(it),
+    weightChanged ? `${lbText(it.weight)} per club` : '',
+  ].filter(Boolean).join('. ') + '.';
+}

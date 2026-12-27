@@ -1,11 +1,12 @@
 import { db } from './db.js';
 import { show, sheet, closeSheet, confirmSheet, initUI, icon, toast } from './ui.js';
+import { askStart } from './start.js';
 import { dragSort } from './drag.js';
 import { SIDES, STARTERS, uid, esc, stepText, copyName } from './logic.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 const movements = async () => (await db.all('movements')).sort((a, b) => a.order - b.order);
-const topbar = (title, back) => `<div class="topbar">${back ? `<button class="icon-btn" data-a="back" aria-label="Back">${icon.back}</button>` : ''}<span class="brand">${title}</span>${back ? '' : `<button class="icon-btn" data-a="library" aria-label="Movements">${icon.list}</button>`}</div>`;
+const topbar = (title, back) => `<div class="topbar">${back ? `<button class="icon-btn" data-a="back" aria-label="Back">${icon.back}</button>` : ''}<span class="brand">${title}</span>${back ? '' : `<button class="icon-btn" data-a="library" aria-label="Movements">${icon.list}</button><button class="icon-btn" data-a="settings" aria-label="Settings">${icon.gear}</button>`}</div>`;
 const $ = id => document.getElementById(id);
 
 // ---------- home ----------
@@ -15,15 +16,18 @@ async function home() {
   const find = id => routines.find(r => r.id === id);
   show(`<div class="page">
     ${topbar('Clubs')}
-    ${routines.length ? `<div class="list">${routines.map(r => `<div class="item">
-        <button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b><small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'}${r.rounds > 1 ? ` · ${r.rounds} rounds` : ''} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small></button>
-        <button class="icon-btn" data-a="copy" data-v="${r.id}" aria-label="Copy ${esc(r.name)}">${icon.repeat}</button>
-        <button class="icon-btn stop" data-a="del" data-v="${r.id}" aria-label="Delete ${esc(r.name)}">${icon.trash}</button></div>`).join('')}</div>`
+    ${routines.length ? `<div class="list">${routines.map(r => `<div class="routine">
+        <div class="routine-top"><button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b><small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'}${r.rounds > 1 ? ` · ${r.rounds} rounds` : ''} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small></button>
+          <button class="icon-btn" data-a="copy" data-v="${r.id}" aria-label="Copy ${esc(r.name)}">${icon.repeat}</button>
+          <button class="icon-btn stop" data-a="del" data-v="${r.id}" aria-label="Delete ${esc(r.name)}">${icon.trash}</button></div>
+        <button class="btn primary" data-a="start" data-v="${r.id}">Start</button></div>`).join('')}</div>`
       : `<div class="empty"><p class="eyebrow">Indian clubs</p><h1 class="hero">Build your first routine</h1><p class="muted">Chain movements in any order, each with a time or rep target.</p></div>`}
     <div class="foot-space"></div>
     <div class="sticky-foot"><button class="btn primary xl" data-a="create">New routine</button></div>
   </div>`, {
     library: () => library(),
+    settings: () => settings(),
+    start: id => askStart(find(id), home),
     create: () => editor({ id: uid(), name: '', steps: [] }),
     edit: id => editor(structuredClone(find(id))),
     copy: async id => {
@@ -36,6 +40,17 @@ async function home() {
       if (!await confirmSheet({ title: 'Delete routine?', body: `"${esc(r.name)}" will be removed.`, yes: 'Delete', danger: true })) return;
       await db.remove('routines', r); home();
     },
+  });
+}
+
+// ---------- settings ----------
+async function settings() {
+  const prefs = { countdown: 5, muted: false, ...await db.get('prefs') };
+  const save = () => db.set('prefs', prefs);
+  sheet(`<h3>Countdown</h3><p class="muted">Seconds before each movement. The movement also waits for the voice to finish.</p>
+    <div class="stepper big"><button class="step" data-a="adj" data-v="-1">−</button><b id="cd" class="num tnum">${prefs.countdown}</b><button class="step" data-a="adj" data-v="1">+</button></div>
+    <button class="btn primary" data-a="__close">Done</button>`, {
+    adj: d => { prefs.countdown = Math.max(3, Math.min(60, prefs.countdown + +d)); $('cd').textContent = prefs.countdown; save(); },
   });
 }
 

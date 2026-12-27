@@ -1,0 +1,182 @@
+// Running a routine: countdown, movement, weight changes, pause, skip, end, and the session log.
+import { db } from './db.js';
+import { show, confirmSheet, closeSheet, icon } from './ui.js';
+import { SIDES, uid, esc, clock, targetText, lbText, announcement } from './logic.js';
+import { cue, say, hush, unlockAudio, setMuted, isMuted } from './audio.js';
+
+let R = null; // the run in progress
+
+export async function startRun(routine, queue, baseWeight, onExit) {
+  unlockAudio();
+  const prefs = { countdown: 5, muted: false, ...await db.get('prefs') };
+  setMuted(prefs.muted);
+  R = {
+    queue, i: 0, held: queue[0].weight, prefs, onExit, phase: '', paused: false, ending: false,
+    log: { id: uid(), routineId: routine.id, routineName: routine.name, weight: baseWeight, startedAt: Date.now(), status: 'early', items: [], notes: '', durationSec: 0 },
+  };
+  R.timer = setInterval(tick, 100);
+  document.addEventListener('visibilitychange', visibility);
+  wake(true);
+  countdown(queue[0].weight !== baseWeight);
+}
+
+// ---------- phases ----------
+function next() {
+  R.i++;
+  if (R.i >= R.queue.length) return finish('done');
+  R.paused = false;
+  if (R.queue[R.i].weight !== R.held) return weightChange();
+  countdown(false);
+}
+function weightChange() {
+  R.phase = 'weight'; R.paused = true;
+  draw();
+  say(`Weight change. ${lbText(R.queue[R.i].weight)} per club.`);
+}
+function countdown(changed) {
+  const it = R.queue[R.i];
+  R.phase = 'count'; R.paused = false; R.changed = changed; R.held = it.weight;
+  R.left = R.prefs.countdown * 1000; R.last = Date.now(); R.spoken = false; R.shown = null; R.worked = 0;
+  draw();
+  const token = R.token = uid();
+  say(announcement(it, changed), () => { if (R?.token === token) R.spoken = true; });
+}
+function work() {
+  R.phase = 'work'; R.worked = 0; R.last = Date.now(); R.shown = null;
+  cue.go(); draw();
+}
+function tick() {
+  if (!R || R.paused) return;
+  const now = Date.now(), delta = now - R.last, it = R.queue[R.i];
+  R.last = now;
+  if (R.phase === 'count') {
+    R.left = Math.max(0, R.left - delta);
+    const n = Math.ceil(R.left / 1000);
+    if (n !== R.shown && n > 0 && n <= 3) cue.count();
+    R.shown = n;
+    const el = document.getElementById('big');
+    if (el) el.textContent = Math.max(1, n); // holds at 1 until the voice finishes
+    if (!R.left && R.spoken) work();
+  } else if (R.phase === 'work') {
+    R.worked += delta;
+    if (it.mode !== 'time') return;
+    const left = Math.max(0, it.value - Math.floor(R.worked / 1000));
+    if (left !== R.shown && left > 0 && left <= 3 && R.shown !== null) cue.count();
+    R.shown = left;
+    const el = document.getElementById('big');
+    if (el) el.textContent = clock(left);
+    if (!left) { record('done'); next(); }
+  }
+}
+
+// ---------- logging ----------
+function record(status) {
+  const { name, movementId, side, mode, value, weight, round } = R.queue[R.i];
+  const seconds = R.phase === 'work' ? Math.round(R.worked / 1000) : 0;
+  R.log.items.push({ name, movementId, side, mode, value, weight, round, status, seconds });
+  save();
+}
+function save() {
+  R.log.durationSec = Math.round((Date.now() - R.log.startedAt) / 1000);
+  if (R.log.items.length) db.put('sessions', R.log); // saved as it happens, so a closed app loses nothing
+}
+
+// ---------- controls ----------
+function pause() {
+  if (R.paused) return;
+  tick(); if (!R || R.paused) return;
+  R.paused = true; hush(); draw();
+}
+function resume() {
+  // A paused or weight-change countdown starts over, with its cue.
+  if (R.phase === 'weight') return countdown(true);
+  if (R.phase === 'count') return countdown(R.changed);
+  R.paused = false; R.last = Date.now(); draw();
+}
+function skip() { hush(); record('skipped'); next(); }
+async function end() {
+  if (R.ending) return closeSheet();
+  R.ending = true;
+  const wasRunning = !R.paused;
+  pause();
+  const yes = await confirmSheet({ title: 'End routine?', body: 'What you’ve done is saved.', yes: 'End routine', no: 'Keep going', danger: true });
+  if (!R) return;
+  R.ending = false;
+  if (yes) {
+    if (R.phase === 'work') record('partial');
+    return finish('early');
+  }
+  if (wasRunning && document.visibilityState === 'visible') resume();
+}
+function finish(status) {
+  const { log, onExit } = R;
+  R.log.status = status; save();
+  clearInterval(R.timer);
+  document.removeEventListener('visibilitychange', visibility);
+  hush(); wake(false); closeSheet();
+  R = null;
+  if (status === 'done') say('Routine complete.');
+  summary(log, onExit);
+}
+
+// ---------- screen ----------
+function draw() {
+  const it = R.queue[R.i], count = R.phase === 'count', reps = it.mode === 'reps';
+  const where = `${R.i + 1} of ${R.queue.length}${it.rounds > 1 ? ` · Round ${it.round} of ${it.rounds}` : ''}`;
+  let body, foot;
+  if (R.phase === 'weight') {
+    body = `<p class="run-lead">Weight change</p><div class="run-weight tnum">${it.weight}</div><p class="run-unit">${it.weight === 1 ? 'pound' : 'pounds'} per club</p><p class="run-next">Next: ${esc(it.name)}</p>`;
+    foot = `<button class="run-btn huge go" data-a="resume">Resume</button>`;
+  } else {
+    const big = count ? Math.max(1, Math.ceil(R.left / 1000))
+      : reps ? it.value : clock(Math.max(0, it.value - Math.floor(R.worked / 1000)));
+    body = `${count ? '<p class="run-lead">Your next movement is</p>' : ''}
+      <h1 class="run-name">${esc(it.name)}</h1>
+      <p class="run-meta">${SIDES[it.side]} · ${lbText(it.weight)}${count ? ` · ${targetText(it)}` : ''}</p>
+      ${count && R.changed ? `<p class="run-flag">New weight: ${lbText(it.weight)} per club</p>` : ''}
+      <div id="big" class="run-big tnum ${count ? 'count' : ''} ${!count && reps ? 'reps' : ''}">${big}</div>
+      ${!count && reps ? `<p class="run-unit">${it.side === 'alt' || it.side === 'both' ? 'reps each arm' : 'reps'}</p>` : ''}
+      ${R.paused ? '<p class="run-flag">Paused</p>' : ''}`;
+    foot = `${!count && reps && !R.paused ? '<button class="run-btn huge go" data-a="done">Done</button>' : ''}
+      <button class="run-btn ${reps && !count && !R.paused ? '' : 'huge'} ${R.paused ? 'go' : ''}" data-a="${R.paused ? 'resume' : 'pause'}">${R.paused ? 'Resume' : 'Pause'}</button>`;
+  }
+  show(`<div class="run">
+    <div class="run-top"><button class="run-small stop" data-a="end">End</button><span>${where}</span><button class="run-small" data-a="mute">${isMuted() ? 'Unmute' : 'Mute'}</button></div>
+    <div class="run-body">${body}</div>
+    <div class="run-foot">${foot}<button class="run-small wide" data-a="skip">Skip this movement</button></div>
+  </div>`, {
+    pause, resume, skip, end,
+    done: () => { tick(); record('done'); next(); },
+    mute: () => {
+      setMuted(!isMuted()); R.prefs.muted = isMuted(); db.set('prefs', R.prefs);
+      if (isMuted()) { hush(); R.spoken = true; }
+      draw();
+    },
+  }, { back: end, instant: true });
+}
+
+function summary(log, onExit) {
+  const done = log.items.filter(x => x.status === 'done').length;
+  const label = { done: '', skipped: 'Skipped', partial: 'Ended early' };
+  show(`<div class="page">
+    <div class="sum-head"><p class="eyebrow">${log.status === 'done' ? 'Routine complete' : 'Ended early'}</p>
+      <div class="sum-time tnum">${clock(log.durationSec)}</div><p class="muted">${esc(log.routineName)} · ${done} movement${done === 1 ? '' : 's'} done</p></div>
+    <div class="list">${log.items.map(x => `<div class="sum-row ${x.status}"><span><b>${esc(x.name)}</b><small>${SIDES[x.side]} · ${targetText(x)} · ${x.weight} lb</small></span><em>${label[x.status]}</em></div>`).join('')}</div>
+    <div class="foot-space"></div>
+    <div class="sticky-foot"><button class="btn primary xl" data-a="ok">Finish</button></div>
+  </div>`, { ok: onExit }, { back: onExit, instant: true });
+}
+
+// ---------- phone ----------
+let lock = null;
+async function wake(on) {
+  try {
+    if (on && navigator.wakeLock && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+    if (!on && lock) { await lock.release(); lock = null; }
+  } catch { /* denied or unsupported */ }
+}
+function visibility() {
+  if (!R) return;
+  if (document.visibilityState === 'hidden') pause();
+  else wake(true);
+}
