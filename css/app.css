@@ -163,3 +163,7 @@ input[type=date] { color-scheme: dark; }
 .alert .btn { justify-self: start; }
 .gap { margin-top: 10px; }
 .warn-txt { color: var(--warn); }
+.hist-row { justify-content: space-between; align-items: center; gap: 12px; }
+.sync { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: var(--t3); }
+.sync.synced { background: var(--go); }
+.sync.error { background: var(--warn); }

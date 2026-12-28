@@ -29,6 +29,11 @@ async function dirty() {
   for (const store of STORES) for (const x of await db.raw(store)) if (synced[x.id] !== x.updatedAt) out.push({ store, x });
   return out;
 }
+// 'synced', 'error' or 'waiting' for each record.
+export async function backupStates(list) {
+  const synced = (await db.get('synced')) || {}, { url } = await config();
+  return new Map(list.map(x => [x.id, !url ? 'waiting' : synced[x.id] === x.updatedAt ? 'synced' : status.error ? 'error' : 'waiting']));
+}
 async function markSynced(list) {
   const synced = (await db.get('synced')) || {};
   list.forEach(x => synced[x.id] = x.updatedAt);

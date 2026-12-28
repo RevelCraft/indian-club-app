@@ -5,15 +5,15 @@ import { esc, stepText, buildQueue } from './logic.js';
 import { startRun } from './run.js';
 
 const $ = id => document.getElementById(id);
-const clean = v => { const n = Math.round(+v * 10) / 10; return n > 0 && n <= 100 ? n : null; };
-const stepper = (id, value) => `<div class="stepper"><button class="step" data-a="adj" data-v="${id}:-0.5" aria-label="Lighter">−</button>
-  <input id="${id}" class="num tnum" type="number" inputmode="decimal" step="0.5" value="${value}">
-  <button class="step" data-a="adj" data-v="${id}:0.5" aria-label="Heavier">+</button></div>`;
-const adj = v => { const [id, d] = v.split(':'); $(id).value = Math.max(0.5, Math.round((+$(id).value + +d) * 10) / 10); };
+const clean = v => { const n = Math.round(+v); return n > 0 && n <= 100 ? n : null; };
+const stepper = (id, value) => `<div class="stepper"><button class="step" data-a="adj" data-v="${id}:-1" aria-label="Lighter">−</button>
+  <input id="${id}" class="num tnum" type="number" inputmode="numeric" step="1" value="${value}">
+  <button class="step" data-a="adj" data-v="${id}:1" aria-label="Heavier">+</button></div>`;
+const adj = v => { const [id, d] = v.split(':'); $(id).value = Math.max(1, Math.min(100, Math.round(+$(id).value) + +d)); };
 
 export async function askStart(routine, onExit) {
   const names = new Map((await db.all('movements')).map(m => [m.id, m.name]));
-  const last = (await db.get('weight')) || 2;
+  const last = clean(await db.get('weight')) || 2;
   let base = last;
   const go = async weights => {
     closeSheet();

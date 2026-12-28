@@ -1,6 +1,7 @@
 // Past sessions, and the pieces the end-of-routine screen shares with them.
 import { db } from './db.js';
 import { show, confirmSheet, icon } from './ui.js';
+import { backupStates, onSync } from './sync.js';
 import { SIDES, esc, clock, targetText, lbText } from './logic.js';
 
 const when = t => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
@@ -25,6 +26,17 @@ export function keepNotes(log) {
   };
 }
 
+const LABELS = { synced: 'Backed up', error: 'Backup failed, retrying', waiting: 'Not backed up yet' };
+async function paintDots() {
+  if (!document.querySelector('.sync[data-id]')) return;
+  const states = await backupStates(await db.all('sessions'));
+  document.querySelectorAll('.sync[data-id]').forEach(el => {
+    const state = states.get(el.dataset.id);
+    el.className = `sync ${state}`; el.title = LABELS[state]; el.setAttribute('aria-label', LABELS[state]);
+  });
+}
+onSync(paintDots);
+
 export async function historyScreen(onExit) {
   const all = (await db.all('sessions')).sort((a, b) => b.startedAt - a.startedAt);
   show(`<div class="page">
@@ -32,12 +44,13 @@ export async function historyScreen(onExit) {
     ${all.length ? `<div class="list">${all.map(s => `<button class="hist-row" data-a="open" data-v="${s.id}">
         <span><b>${esc(s.routineName)}</b><small>${when(s.startedAt)} · ${time(s.startedAt)}</small>
           <small>${clock(s.durationSec)} · ${s.weight} lb${s.status === 'early' ? ' · <i>Ended early</i>' : ''}</small>
-          ${s.notes?.trim() ? `<small class="note-line">${esc(s.notes.trim())}</small>` : ''}</span></button>`).join('')}</div>`
+          ${s.notes?.trim() ? `<small class="note-line">${esc(s.notes.trim())}</small>` : ''}</span><i class="sync" role="img" data-id="${s.id}"></i></button>`).join('')}</div>`
       : '<div class="empty"><p class="eyebrow">History</p><h1 class="hero">No sessions yet</h1><p class="muted">Finish a routine and it shows up here.</p></div>'}
   </div>`, {
     back: onExit,
     open: id => detail(all.find(s => s.id === id), () => historyScreen(onExit)),
   }, { back: onExit });
+  setTimeout(paintDots, 200); // after the screen transition
 }
 
 function detail(log, back) {
