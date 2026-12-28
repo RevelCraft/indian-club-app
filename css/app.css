@@ -157,3 +157,9 @@ input[type=date] { color-scheme: dark; }
 .hist-row .note-line { color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .notes textarea { resize: vertical; min-height: 96px; }
 .round-head { margin: 10px 0 0; }
+.alert { display: grid; gap: 10px; border: 1px solid rgba(255,214,10,.45); background: rgba(255,214,10,.1); border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; }
+.alert b { color: var(--warn); }
+.alert p { color: var(--t2); font-size: 14px; }
+.alert .btn { justify-self: start; }
+.gap { margin-top: 10px; }
+.warn-txt { color: var(--warn); }

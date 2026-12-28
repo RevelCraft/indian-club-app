@@ -48,3 +48,13 @@ export function announcement(it, weightChanged) {
     weightChanged ? `${lbText(it.weight)} per club` : '',
   ].filter(Boolean).join('. ') + '.';
 }
+
+// Readable rows for the Sessions tab, one per movement.
+export function rowsFor(s) {
+  const d = new Date(s.startedAt), two = n => String(n).padStart(2, '0');
+  const head = [s.id, `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, `${two(d.getHours())}:${two(d.getMinutes())}`,
+    s.routineName, s.status === 'early' ? 'Ended early' : 'Complete', clock(s.durationSec), s.weight];
+  const result = { done: 'Done', skipped: 'Skipped', partial: 'Ended early' };
+  const items = s.items.length ? s.items : [null];
+  return items.map(x => [...head, ...(x ? [x.round, x.name, SIDES[x.side], targetText(x), x.weight, result[x.status]] : ['', '', '', '', '', '']), s.notes || '']);
+}

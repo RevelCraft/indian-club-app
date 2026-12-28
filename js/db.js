@@ -22,9 +22,14 @@ async function tx(store, mode, fn) {
     t.onerror = t.onabort = () => rej(t.error);
   });
 }
+export const STORES = ['movements', 'routines', 'sessions'];
+
 export const db = {
+  onChange: null, // set by sync.js; fires on every save or delete
+  raw: store => tx(store, 'readonly', s => s.getAll()), // includes deleted records, for backup
+  putRaw: (store, x) => tx(store, 'readwrite', s => s.put(x)), // keeps updatedAt as given
   all: async store => (await tx(store, 'readonly', s => s.getAll())).filter(x => !x.deleted),
-  put: (store, x) => tx(store, 'readwrite', s => s.put({ ...x, updatedAt: Date.now() })),
+  put: async (store, x) => { await db.putRaw(store, { ...x, updatedAt: Date.now() }); db.onChange?.(); },
   remove: (store, x) => db.put(store, { ...x, deleted: true }),
   get: k => tx('kv', 'readonly', s => s.get(k)),
   set: (k, v) => tx('kv', 'readwrite', s => s.put(v, k)),

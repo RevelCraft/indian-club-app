@@ -1,6 +1,8 @@
 import { db } from './db.js';
 import { show, sheet, closeSheet, confirmSheet, initUI, icon, toast } from './ui.js';
 import { historyScreen } from './history.js';
+import { settingsScreen, backupBanner } from './settings.js';
+import { onSync, syncNow, startSync } from './sync.js';
 import { askStart } from './start.js';
 import { dragSort } from './drag.js';
 import { SIDES, STARTERS, uid, esc, stepText, copyName } from './logic.js';
@@ -17,6 +19,7 @@ async function home() {
   const find = id => routines.find(r => r.id === id);
   show(`<div class="page">
     ${topbar('Clubs')}
+    <div id="backup">${backupBanner()}</div>
     ${routines.length ? `<div class="list">${routines.map(r => `<div class="routine">
         <div class="routine-top"><button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b><small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'}${r.rounds > 1 ? ` · ${r.rounds} rounds` : ''} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small></button>
           <button class="icon-btn" data-a="copy" data-v="${r.id}" aria-label="Copy ${esc(r.name)}">${icon.repeat}</button>
@@ -28,7 +31,8 @@ async function home() {
   </div>`, {
     history: () => historyScreen(home),
     library: () => library(),
-    settings: () => settings(),
+    retry: () => { toast('Trying again'); syncNow(); },
+    settings: () => settingsScreen(home),
     start: id => askStart(find(id), home),
     create: () => editor({ id: uid(), name: '', steps: [] }),
     edit: id => editor(structuredClone(find(id))),
@@ -42,17 +46,6 @@ async function home() {
       if (!await confirmSheet({ title: 'Delete routine?', body: `"${esc(r.name)}" will be removed.`, yes: 'Delete', danger: true })) return;
       await db.remove('routines', r); home();
     },
-  });
-}
-
-// ---------- settings ----------
-async function settings() {
-  const prefs = { countdown: 5, muted: false, ...await db.get('prefs') };
-  const save = () => db.set('prefs', prefs);
-  sheet(`<h3>Countdown</h3><p class="muted">Seconds before each movement. The movement also waits for the voice to finish.</p>
-    <div class="stepper big"><button class="step" data-a="adj" data-v="-1">−</button><b id="cd" class="num tnum">${prefs.countdown}</b><button class="step" data-a="adj" data-v="1">+</button></div>
-    <button class="btn primary" data-a="__close">Done</button>`, {
-    adj: d => { prefs.countdown = Math.max(3, Math.min(60, prefs.countdown + +d)); $('cd').textContent = prefs.countdown; save(); },
   });
 }
 
@@ -181,10 +174,16 @@ function movementSheet(m, lib) {
 
 async function seed() {
   if (await db.get('seeded')) return;
-  for (const m of STARTERS) await db.put('movements', m);
+  // updatedAt 0: a fresh install never overrides renamed or removed movements in a backup.
+  for (const m of STARTERS) await db.putRaw('movements', { ...m, updatedAt: 0 });
   await db.set('seeded', true);
 }
 
 initUI();
-seed().then(home);
+onSync((now, before) => {
+  const el = $('backup');
+  if (el) el.innerHTML = backupBanner();
+  if (now.error && !before.error) toast('Backup failed. It will retry.');
+});
+seed().then(home).then(startSync);
 navigator.storage?.persist?.();
