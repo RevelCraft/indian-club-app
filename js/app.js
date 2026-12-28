@@ -187,3 +187,7 @@ onSync((now, before) => {
 });
 seed().then(home).then(startSync);
 navigator.storage?.persist?.();
+if (navigator.serviceWorker) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.ready.then(reg => reg.active.postMessage('fill'));
+}
