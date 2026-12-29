@@ -170,3 +170,7 @@ input[type=date] { color-scheme: dark; }
 .notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid rgba(10,132,255,.45); background: rgba(10,132,255,.1); border-radius: 18px; padding: 12px 16px; margin-bottom: 12px; }
 .notice small { display: block; color: var(--t2); font-size: 13px; }
 .version { text-align: center; color: var(--t3); font-size: 13px; margin-top: 12px; }
+.run-upnext { margin-top: 8px; border-top: 1px solid var(--line2); padding-top: 10px; }
+.run-upnext small { display: block; font-size: 18px; font-weight: 600; color: var(--t2); }
+.run-upnext b { display: block; font-size: clamp(30px, 9vw, 40px); line-height: 1.1; color: var(--pri); overflow-wrap: anywhere; }
+.run-upnext span { display: block; font-size: 22px; font-weight: 600; color: var(--t2); }

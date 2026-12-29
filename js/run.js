@@ -22,11 +22,13 @@ export async function startRun(routine, queue, baseWeight, onExit) {
 }
 
 // ---------- phases ----------
-function next() {
+// `flow` is true when a timed movement ran out: the next one was already announced, so it starts at once.
+function next(flow = false) {
   R.i++;
   if (R.i >= R.queue.length) return finish('done');
   R.paused = false;
   if (R.queue[R.i].weight !== R.held) return weightChange();
+  if (flow) return work();
   countdown(false);
 }
 function weightChange() {
@@ -42,8 +44,16 @@ function countdown(changed) {
   const token = R.token = uid();
   say(announcement(it, changed), () => { if (R?.token === token) R.spoken = true; });
 }
+// The next movement, if it can be announced early: this one is timed and the clubs stay the same.
+function upNext() {
+  const it = R.queue[R.i], after = R.queue[R.i + 1];
+  return it.mode === 'time' && after && after.weight === it.weight ? after : null;
+}
+function announceNext() {
+  say(announcement(upNext(), false));
+}
 function work() {
-  R.phase = 'work'; R.worked = 0; R.last = Date.now(); R.shown = null;
+  R.phase = 'work'; R.worked = 0; R.last = Date.now(); R.shown = null; R.announced = false;
   cue.go(); draw();
 }
 function tick() {
@@ -66,7 +76,12 @@ function tick() {
     R.shown = left;
     const el = document.getElementById('big');
     if (el) el.textContent = clock(left);
-    if (!left) { record('done'); next(); }
+    if (!left) { record('done'); return next(true); }
+    const after = upNext();
+    // Long cues start a little earlier so they finish before the 3, 2, 1 beeps.
+    if (after && !R.announced && left <= (announcement(after, false).length > 85 ? 12 : 10)) {
+      R.announced = true; draw(); announceNext();
+    }
   }
 }
 
@@ -93,6 +108,7 @@ function resume() {
   if (R.phase === 'weight') return countdown(true);
   if (R.phase === 'count') return countdown(R.changed);
   R.paused = false; R.last = Date.now(); draw();
+  if (R.announced) announceNext(); // pausing cut the cue off
 }
 function skip() { hush(); record('skipped'); next(); }
 async function end() {
@@ -137,6 +153,7 @@ function draw() {
       ${count && R.changed ? `<p class="run-flag">New weight: ${lbText(it.weight)} per club</p>` : ''}
       <div id="big" class="run-big tnum ${count ? 'count' : ''} ${!count && reps ? 'reps' : ''}">${big}</div>
       ${!count && reps ? `<p class="run-unit">${it.side === 'alt' || it.side === 'both' ? 'reps each arm' : 'reps'}</p>` : ''}
+      ${!count && R.announced ? `<div class="run-upnext"><small>Your next movement is</small><b>${esc(upNext().name)}</b><span>${SIDES[upNext().side]} · ${targetText(upNext())}</span></div>` : ''}
       ${R.paused ? '<p class="run-flag">Paused</p>' : ''}`;
     foot = `${!count && reps && !R.paused ? '<button class="run-btn huge go" data-a="done">Done</button>' : ''}
       <button class="run-btn ${reps && !count && !R.paused ? '' : 'huge'} ${R.paused ? 'go' : ''}" data-a="${R.paused ? 'resume' : 'pause'}">${R.paused ? 'Resume' : 'Pause'}</button>`;

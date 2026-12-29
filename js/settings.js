@@ -29,7 +29,7 @@ export async function settingsScreen(onExit, needKey = false) {
   show(`<div class="page">
     <div class="topbar"><button class="icon-btn" data-a="back" aria-label="Back">${icon.back}</button><span class="brand">Settings</span></div>
     <p class="eyebrow">Countdown</p>
-    <p class="muted">Seconds before each movement. The movement also waits for the voice to finish.</p>
+    <p class="muted">Used before the first movement, after rep movements, skips and weight changes. After a timed movement, the next one is announced early and starts right away.</p>
     <div class="stepper big"><button class="step" data-a="adj" data-v="-1">−</button><b id="cd" class="num tnum">${prefs.countdown}</b><button class="step" data-a="adj" data-v="1">+</button></div>
 
     <p class="eyebrow mt">Google Sheets backup</p>
