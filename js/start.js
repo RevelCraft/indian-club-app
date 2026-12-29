@@ -21,7 +21,7 @@ export async function askStart(routine, onExit) {
     startRun(routine, buildQueue(routine, weights, names), base, onExit);
   };
 
-  sheet(`<h3>Weight per club</h3><p class="muted">${esc(routine.name)}</p>${stepper('w', last)}<p class="muted center">pounds</p>
+  sheet(`<h3>Weight per club</h3><p class="muted">${esc(routine.name)}</p>${routine.desc ? `<p class="desc-full">${esc(routine.desc)}</p>` : ''}${stepper('w', last)}<p class="muted center">pounds</p>
     <button class="btn primary xl" data-a="ok">Continue</button>`, {
     adj,
     ok: () => {

@@ -174,3 +174,8 @@ input[type=date] { color-scheme: dark; }
 .run-upnext small { display: block; font-size: 18px; font-weight: 600; color: var(--t2); }
 .run-upnext b { display: block; font-size: clamp(30px, 9vw, 40px); line-height: 1.1; color: var(--pri); overflow-wrap: anywhere; }
 .run-upnext span { display: block; font-size: 22px; font-weight: 600; color: var(--t2); }
+.name-field.field { margin-bottom: 0; }
+.desc-field { margin: 12px 0 18px; }
+.desc-field textarea { resize: vertical; min-height: 84px; }
+.item-main small.desc { color: var(--t2); white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 6px; }
+.desc-full { white-space: pre-line; overflow-wrap: anywhere; background: var(--s1); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; max-height: 30dvh; overflow-y: auto; }

@@ -23,7 +23,7 @@ async function home() {
     <div id="update">${updateBanner()}</div>
     <div id="backup">${backupBanner()}</div>
     ${routines.length ? `<div class="list">${routines.map(r => `<div class="routine">
-        <div class="routine-top"><button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b><small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'}${r.rounds > 1 ? ` · ${r.rounds} rounds` : ''} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small></button>
+        <div class="routine-top"><button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b><small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'}${r.rounds > 1 ? ` · ${r.rounds} rounds` : ''} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small>${r.desc ? `<small class="desc">${esc(r.desc)}</small>` : ''}</button>
           <button class="icon-btn" data-a="copy" data-v="${r.id}" aria-label="Copy ${esc(r.name)}">${icon.repeat}</button>
           <button class="icon-btn stop" data-a="del" data-v="${r.id}" aria-label="Delete ${esc(r.name)}">${icon.trash}</button></div>
         <button class="btn primary" data-a="start" data-v="${r.id}">Start</button></div>`).join('')}</div>`
@@ -55,6 +55,7 @@ async function home() {
 // ---------- routine editor ----------
 function editor(r) {
   r.rounds ||= 1;
+  r.desc ||= '';
   const original = JSON.stringify(r);
   let lib = [];
   const nameOf = s => lib.find(m => m.id === s.movementId)?.name || s.name;
@@ -67,6 +68,7 @@ function editor(r) {
   const draw = (instant = true) => show(`<div class="page">
     ${topbar(JSON.parse(original).steps.length ? 'Edit routine' : 'New routine', true)}
     <label class="field name-field"><span>Name</span><input id="rname" type="text" maxlength="60" placeholder="Morning flow" value="${esc(r.name)}"></label>
+    <label class="field desc-field"><span>Description (optional)</span><textarea id="rdesc" rows="3" maxlength="1000" placeholder="Goal, focus, form cues">${esc(r.desc)}</textarea></label>
     <div class="list" id="steps">${r.steps.map((s, i) => `<div class="step-card">
       <button class="grip" data-i="${i}" aria-label="Drag to reorder ${esc(nameOf(s))}">${icon.grip}</button>
       <button class="item-main" data-a="change" data-v="${i}"><b>${i + 1}. ${esc(nameOf(s))}</b><small>${stepText(s)}</small></button>
@@ -103,6 +105,7 @@ function editor(r) {
     },
     save: async () => {
       r.name = r.name.trim();
+      r.desc = r.desc.trim();
       if (!r.name) { toast('Name your routine'); return $('rname').focus(); }
       if (!r.steps.length) return toast('Add at least one movement');
       r.steps.forEach(s => s.name = nameOf(s));
@@ -112,7 +115,8 @@ function editor(r) {
   movements().then(m => {
     lib = m; redraw();
   });
-  $('app').oninput = e => { if (e.target.id === 'rname') r.name = e.target.value; };
+  $('app').oninput = e => { if (e.target.id === 'rname') r.name = e.target.value;
+    if (e.target.id === 'rdesc') r.desc = e.target.value; };
 }
 
 // Side and target for one step.
