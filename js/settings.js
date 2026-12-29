@@ -1,6 +1,7 @@
 // Countdown length and Google Sheets backup.
 import { db } from './db.js';
 import { show, confirmSheet, toast, icon } from './ui.js';
+import { checkForUpdate, applyUpdate, updateReady } from './update.js';
 import { esc } from './logic.js';
 import { syncStatus, syncNow, connect, disconnect, restore, backupConfig, onSync } from './sync.js';
 
@@ -40,8 +41,21 @@ export async function settingsScreen(onExit, needKey = false) {
       <label class="field"><span>Apps Script URL</span><input id="url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
       <div id="keyrow" ${needKey ? '' : 'hidden'}><label class="field"><span>Secret key from your Sheet</span><input id="key" type="text" autocomplete="off"></label></div>
       <button class="btn primary mt" data-a="connect">Connect</button>`}
+
+    <p class="eyebrow mt">App</p>
+    <button class="btn ${updateReady() ? 'primary' : 'secondary'}" data-a="${updateReady() ? 'update' : 'check'}">${updateReady() ? 'Update now' : 'Check for updates'}</button>
+    <p class="version">Version ${self.APP_VERSION}</p>
   </div>`, {
     back: onExit,
+    update: () => applyUpdate(),
+    check: async (_, button) => {
+      button.disabled = true;
+      try {
+        if (await checkForUpdate()) { button.textContent = 'Update now'; button.dataset.a = 'update'; button.className = 'btn primary'; toast('Update available'); }
+        else toast('You’re up to date');
+      } catch (e) { toast(e.message); }
+      button.disabled = false;
+    },
     adj: d => { prefs.countdown = Math.max(3, Math.min(60, prefs.countdown + +d)); $('cd').textContent = prefs.countdown; db.set('prefs', prefs); },
     connect: async () => {
       toast('Connecting…');

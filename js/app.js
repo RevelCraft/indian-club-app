@@ -3,6 +3,7 @@ import { show, sheet, closeSheet, confirmSheet, initUI, icon, toast } from './ui
 import { historyScreen } from './history.js';
 import { settingsScreen, backupBanner } from './settings.js';
 import { onSync, syncNow, startSync } from './sync.js';
+import { startUpdates, onUpdate, updateBanner, applyUpdate } from './update.js';
 import { askStart } from './start.js';
 import { dragSort } from './drag.js';
 import { SIDES, STARTERS, uid, esc, stepText, copyName } from './logic.js';
@@ -19,6 +20,7 @@ async function home() {
   const find = id => routines.find(r => r.id === id);
   show(`<div class="page">
     ${topbar('Clubs')}
+    <div id="update">${updateBanner()}</div>
     <div id="backup">${backupBanner()}</div>
     ${routines.length ? `<div class="list">${routines.map(r => `<div class="routine">
         <div class="routine-top"><button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b><small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'}${r.rounds > 1 ? ` · ${r.rounds} rounds` : ''} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small></button>
@@ -31,6 +33,7 @@ async function home() {
   </div>`, {
     history: () => historyScreen(home),
     library: () => library(),
+    update: () => applyUpdate(),
     retry: () => { toast('Trying again'); syncNow(); },
     settings: () => settingsScreen(home),
     start: id => askStart(find(id), home),
@@ -187,7 +190,5 @@ onSync((now, before) => {
 });
 seed().then(home).then(startSync);
 navigator.storage?.persist?.();
-if (navigator.serviceWorker) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker.ready.then(reg => reg.active.postMessage('fill'));
-}
+onUpdate(() => { const el = $('update'); if (el) el.innerHTML = updateBanner(); });
+startUpdates();
