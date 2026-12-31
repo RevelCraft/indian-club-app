@@ -13,7 +13,10 @@ const adj = v => { const [id, d] = v.split(':'); $(id).value = Math.max(1, Math.
 
 export async function askStart(routine, onExit) {
   const names = new Map((await db.all('movements')).map(m => [m.id, m.name]));
-  const last = clean(await db.get('weight')) || 2;
+  // This routine's weight from history. A routine you haven't done gets the last weight used anywhere.
+  const before = (await db.all('sessions')).filter(s => s.routineId === routine.id).sort((a, b) => b.startedAt - a.startedAt)[0];
+  const mine = clean(before?.weight);
+  const last = mine || clean(await db.get('weight')) || 2;
   let base = last;
   const go = async weights => {
     closeSheet();
@@ -21,7 +24,7 @@ export async function askStart(routine, onExit) {
     startRun(routine, buildQueue(routine, weights, names), base, onExit);
   };
 
-  sheet(`<h3>Weight per club</h3><p class="muted">${esc(routine.name)} ${clubTag(routine)}</p>${routine.desc ? `<p class="desc-full">${esc(routine.desc)}</p>` : ''}${stepper('w', last)}<p class="muted center">pounds</p>
+  sheet(`<h3>Weight per club</h3><p class="muted">${esc(routine.name)} ${clubTag(routine)}</p>${routine.desc ? `<p class="desc-full">${esc(routine.desc)}</p>` : ''}${stepper('w', last)}<p class="muted center">pounds · ${mine ? 'your last time on this routine' : 'first time on this routine'}</p>
     <button class="btn primary xl" data-a="ok">Continue</button>`, {
     adj,
     ok: () => {
