@@ -179,3 +179,8 @@ input[type=date] { color-scheme: dark; }
 .desc-field textarea { resize: vertical; min-height: 84px; }
 .item-main small.desc { color: var(--t2); white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 6px; }
 .desc-full { white-space: pre-line; overflow-wrap: anywhere; background: var(--s1); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; max-height: 30dvh; overflow-y: auto; }
+.club { display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 8px; font-style: normal; font-size: 12px; font-weight: 700; }
+.club.heavy { background: rgba(255,214,10,.14); color: var(--warn); }
+.club.light { background: rgba(10,132,255,.16); color: #64B5FF; }
+.pick .btn { justify-content: space-between; gap: 10px; min-height: 56px; }
+.pick .club { margin: 0; flex-shrink: 0; }
