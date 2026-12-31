@@ -16,6 +16,16 @@ export const uid = () => crypto.randomUUID();
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const clock = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+// "1:10" or plain seconds.
+export const parseTime = str => String(str).split(':').map(Number).reduce((total, n) => total * 60 + n, 0);
+// Digits fill from the right as you type: 1, 1 0 shows 0:01, 0:10. Same as the sandbag app.
+export function liveTime(input) {
+  input.addEventListener('focus', () => setTimeout(() => input.select(), 0));
+  input.addEventListener('input', () => {
+    const d = input.value.replace(/\D/g, '').replace(/^0+/, '').slice(-4);
+    input.value = d ? `${+d.slice(0, -2) || 0}:${d.slice(-2).padStart(2, '0')}` : '';
+  });
+}
 export function targetText({ mode, value, side }) {
   if (mode === 'time') return clock(value);
   return `${value} rep${value === 1 ? '' : 's'}${side === 'alt' || side === 'both' ? ' each arm' : ''}`;

@@ -6,7 +6,7 @@ import { onSync, syncNow, startSync } from './sync.js';
 import { startUpdates, onUpdate, updateBanner, applyUpdate } from './update.js';
 import { askStart } from './start.js';
 import { dragSort } from './drag.js';
-import { SIDES, CLUBS, STARTERS, clubTag, uid, esc, stepText, copyName } from './logic.js';
+import { SIDES, CLUBS, STARTERS, clubTag, clock, parseTime, liveTime, uid, esc, stepText, copyName } from './logic.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 const movements = async () => (await db.all('movements')).sort(byName);
@@ -128,17 +128,22 @@ function stepSheet(title, sides, s, done) {
   if (!sides.includes(s.side)) s.side = sides[0];
   const remembered = { time: 30, reps: 10, [s.mode]: s.value };
   const step = () => s.mode === 'time' ? 5 : 1;
-  const read = () => { const v = Math.round(+$('val')?.value); if (v > 0) s.value = Math.min(v, 3600); };
+  const read = () => { const el = $('val'); const v = el && Math.round(parseTime(el.value)); if (v > 0) s.value = Math.min(v, 3600); };
+  const shown = () => s.mode === 'time' ? clock(s.value) : s.value;
   const draw = () => sheet(`<h3>${esc(title)}</h3>
     ${sides.length > 1 ? `<div class="seg">${sides.map(k => `<button class="${k === s.side ? 'on' : ''}" data-a="side" data-v="${k}">${SIDES[k]}</button>`).join('')}</div>` : `<p class="muted">${SIDES[s.side]}</p>`}
     <div class="seg"><button class="${s.mode === 'time' ? 'on' : ''}" data-a="mode" data-v="time">Time</button><button class="${s.mode === 'reps' ? 'on' : ''}" data-a="mode" data-v="reps">Reps</button></div>
-    <div class="stepper big"><button class="step" data-a="adj" data-v="-1">−${step()}</button><input id="val" class="num tnum" type="number" inputmode="numeric" min="1" value="${s.value}"><button class="step" data-a="adj" data-v="1">+${step()}</button></div>
-    <p class="muted center">${s.mode === 'time' ? 'seconds' : s.side === 'alt' || s.side === 'both' ? 'reps each arm' : 'reps'}</p>
+    <div class="stepper big"><button class="step" data-a="adj" data-v="-1">−${step()}</button><input id="val" class="num tnum" type="text" inputmode="numeric" autocomplete="off" value="${shown()}"><button class="step" data-a="adj" data-v="1">+${step()}</button></div>
+    <p class="muted center">${s.mode === 'time' ? 'minutes : seconds' : s.side === 'alt' || s.side === 'both' ? 'reps each arm' : 'reps'}</p>
     <button class="btn primary" data-a="ok">Done</button>`, {
     side: k => { read(); s.side = k; draw(); },
     mode: k => { read(); remembered[s.mode] = s.value; s.mode = k; s.value = remembered[k]; draw(); },
-    adj: d => { read(); s.value = Math.max(1, Math.min(3600, s.value + d * step())); $('val').value = s.value; },
+    adj: d => { read(); s.value = Math.max(1, Math.min(3600, s.value + d * step())); $('val').value = shown(); },
     ok: () => { read(); closeSheet(); done(s); },
+  }, () => {
+    if (s.mode !== 'time') return;
+    liveTime($('val'));
+    $('val').onchange = () => { read(); $('val').value = shown(); }; // 0:70 becomes 1:10
   });
   draw();
 }
