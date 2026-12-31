@@ -182,5 +182,6 @@ input[type=date] { color-scheme: dark; }
 .club { display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 8px; font-style: normal; font-size: 12px; font-weight: 700; }
 .club.heavy { background: rgba(255,214,10,.14); color: var(--warn); }
 .club.light { background: rgba(10,132,255,.16); color: #64B5FF; }
-.pick .btn { justify-content: space-between; gap: 10px; min-height: 56px; }
-.pick .club { margin: 0; flex-shrink: 0; }
+.club-seg { margin: 6px 0 16px; }
+.item-main .club { display: table; margin: 4px 0 2px; }
+.desc-field { margin-bottom: 14px; }

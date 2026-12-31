@@ -1,5 +1,7 @@
 export const SIDES = { left: 'Left', right: 'Right', both: 'Both', alt: 'Alternating' };
 const ALL = Object.keys(SIDES);
+export const CLUBS = { '': 'Not set', heavy: 'Heavy Club', light: 'Light Club' };
+export const clubTag = r => r.club ? `<em class="club ${r.club}">${CLUBS[r.club]}</em>` : '';
 
 // [id, name, sides]. Fixed ids keep a restored backup from duplicating the built-ins.
 export const STARTERS = [

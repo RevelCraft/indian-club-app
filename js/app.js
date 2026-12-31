@@ -6,12 +6,10 @@ import { onSync, syncNow, startSync } from './sync.js';
 import { startUpdates, onUpdate, updateBanner, applyUpdate } from './update.js';
 import { askStart } from './start.js';
 import { dragSort } from './drag.js';
-import { SIDES, STARTERS, uid, esc, stepText, copyName } from './logic.js';
+import { SIDES, CLUBS, STARTERS, clubTag, uid, esc, stepText, copyName } from './logic.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 const movements = async () => (await db.all('movements')).sort(byName);
-const CLUBS = { '': 'Not set', heavy: 'Heavy Club', light: 'Light Club' };
-const clubTag = m => m?.club ? `<em class="club ${m.club}">${CLUBS[m.club]}</em>` : '';
 const topbar = (title, back) => `<div class="topbar">${back ? `<button class="icon-btn" data-a="back" aria-label="Back">${icon.back}</button>` : ''}<span class="brand">${title}</span>${back ? '' : `<button class="icon-btn" data-a="history" aria-label="History">${icon.history}</button><button class="icon-btn" data-a="library" aria-label="Movements">${icon.list}</button><button class="icon-btn" data-a="settings" aria-label="Settings">${icon.gear}</button>`}</div>`;
 const $ = id => document.getElementById(id);
 
@@ -25,7 +23,7 @@ async function home() {
     <div id="update">${updateBanner()}</div>
     <div id="backup">${backupBanner()}</div>
     ${routines.length ? `<div class="list">${routines.map(r => `<div class="routine">
-        <div class="routine-top"><button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b><small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'}${r.rounds > 1 ? ` · ${r.rounds} rounds` : ''} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small>${r.desc ? `<small class="desc">${esc(r.desc)}</small>` : ''}</button>
+        <div class="routine-top"><button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b>${clubTag(r)}<small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'}${r.rounds > 1 ? ` · ${r.rounds} rounds` : ''} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small>${r.desc ? `<small class="desc">${esc(r.desc)}</small>` : ''}</button>
           <button class="icon-btn" data-a="copy" data-v="${r.id}" aria-label="Copy ${esc(r.name)}">${icon.repeat}</button>
           <button class="icon-btn stop" data-a="del" data-v="${r.id}" aria-label="Delete ${esc(r.name)}">${icon.trash}</button></div>
         <button class="btn primary" data-a="start" data-v="${r.id}">Start</button></div>`).join('')}</div>`
@@ -58,6 +56,7 @@ async function home() {
 function editor(r) {
   r.rounds ||= 1;
   r.desc ||= '';
+  r.club ||= '';
   const original = JSON.stringify(r);
   let lib = [];
   const nameOf = s => lib.find(m => m.id === s.movementId)?.name || s.name;
@@ -71,9 +70,11 @@ function editor(r) {
     ${topbar(JSON.parse(original).steps.length ? 'Edit routine' : 'New routine', true)}
     <label class="field name-field"><span>Name</span><input id="rname" type="text" maxlength="60" placeholder="Morning flow" value="${esc(r.name)}"></label>
     <label class="field desc-field"><span>Description (optional)</span><textarea id="rdesc" rows="3" maxlength="1000" placeholder="Goal, focus, form cues">${esc(r.desc)}</textarea></label>
+    <p class="muted small">Club (optional)</p>
+    <div class="seg club-seg">${Object.entries(CLUBS).map(([k, label]) => `<button class="${k === r.club ? 'on' : ''}" data-a="club" data-v="${k}">${label}</button>`).join('')}</div>
     <div class="list" id="steps">${r.steps.map((s, i) => `<div class="step-card">
       <button class="grip" data-i="${i}" aria-label="Drag to reorder ${esc(nameOf(s))}">${icon.grip}</button>
-      <button class="item-main" data-a="change" data-v="${i}"><b>${i + 1}. ${esc(nameOf(s))}</b><small>${stepText(s)}</small>${clubTag(lib.find(m => m.id === s.movementId))}</button>
+      <button class="item-main" data-a="change" data-v="${i}"><b>${i + 1}. ${esc(nameOf(s))}</b><small>${stepText(s)}</small></button>
       <button class="icon-btn" data-a="dup" data-v="${i}" aria-label="Repeat">${icon.repeat}</button>
       <button class="icon-btn stop" data-a="rm" data-v="${i}" aria-label="Remove">${icon.close}</button>
     </div>`).join('')}</div>
@@ -93,10 +94,11 @@ function editor(r) {
   };
   const actions = {
     back: leave,
+    club: (k, button) => { r.club = k; [...button.parentElement.children].forEach(b => b.classList.toggle('on', b === button)); },
     rounds: d => { r.rounds = Math.max(1, Math.min(20, (r.rounds || 1) + +d)); $('rcount').textContent = r.rounds; },
     dup: i => { r.steps.splice(+i + 1, 0, { ...r.steps[+i], id: uid() }); redraw(); },
     rm: i => { r.steps.splice(+i, 1); redraw(); },
-    add: () => sheet(`<h3>Add movement</h3><div class="pick">${lib.map(m => `<button class="btn secondary" data-a="m" data-v="${m.id}"><span>${esc(m.name)}</span>${clubTag(m)}</button>`).join('') || '<p class="muted">Your library is empty. Add a movement from the home screen.</p>'}</div>`,
+    add: () => sheet(`<h3>Add movement</h3><div class="pick">${lib.map(m => `<button class="btn secondary" data-a="m" data-v="${m.id}">${esc(m.name)}</button>`).join('') || '<p class="muted">Your library is empty. Add a movement from the home screen.</p>'}</div>`,
       { m: id => {
         const m = lib.find(x => x.id === id), prev = r.steps.at(-1);
         stepSheet(m.name, m.sides, { id: uid(), movementId: m.id, name: m.name, side: m.sides.includes('both') ? 'both' : m.sides[0], mode: prev?.mode || 'time', value: prev?.value || 30 }, s => { r.steps.push(s); redraw(); });
@@ -147,7 +149,7 @@ async function library() {
   show(`<div class="page">
     ${topbar('Movements', true)}
     <div class="list">${lib.map(m => `<div class="item">
-      <button class="item-main" data-a="edit" data-v="${m.id}"><b>${esc(m.name)}</b><small>${m.sides.map(k => SIDES[k]).join(' · ')}</small>${clubTag(m)}</button>
+      <button class="item-main" data-a="edit" data-v="${m.id}"><b>${esc(m.name)}</b><small>${m.sides.map(k => SIDES[k]).join(' · ')}</small></button>
       <button class="icon-btn stop" data-a="del" data-v="${m.id}" aria-label="Remove ${esc(m.name)}">${icon.trash}</button></div>`).join('')}</div>
     <div class="foot-space"></div>
     <div class="sticky-foot"><button class="btn primary xl" data-a="add">Add movement</button></div>
@@ -165,21 +167,17 @@ async function library() {
 }
 function movementSheet(m, lib) {
   const isNew = !lib.includes(m);
-  let club = m.club || '';
   sheet(`<h3>${isNew ? 'Add movement' : 'Edit movement'}</h3>
     <label class="field"><span>Name</span><input id="mname" type="text" maxlength="60" value="${esc(m.name)}"></label>
     <div>${Object.entries(SIDES).map(([k, label]) => `<label class="check"><input type="checkbox" value="${k}" ${m.sides.includes(k) ? 'checked' : ''}>${label}</label>`).join('')}</div>
-    <p class="muted small">Club (optional)</p>
-    <div class="seg">${Object.entries(CLUBS).map(([k, label]) => `<button class="${k === club ? 'on' : ''}" data-a="club" data-v="${k}">${label}</button>`).join('')}</div>
     <button class="btn primary" data-a="ok">Save</button>`, {
-    club: (k, button) => { club = k; [...button.parentElement.children].forEach(b => b.classList.toggle('on', b === button)); },
     ok: async () => {
       const name = $('mname').value.trim();
       const sides = [...document.querySelectorAll('#sheet .check input:checked')].map(x => x.value);
       if (!name) return toast('Name the movement');
       if (!sides.length) return toast('Pick at least one side option');
       if (lib.some(x => x.id !== m.id && x.name.toLowerCase() === name.toLowerCase())) return toast('That name already exists');
-      await db.put('movements', { ...m, name, sides, club });
+      await db.put('movements', { ...m, name, sides });
       closeSheet(); library();
     },
   });

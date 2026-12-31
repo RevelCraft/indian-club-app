@@ -1,7 +1,7 @@
 // Questions asked between tapping Start and the first countdown: club weight, then per-movement changes.
 import { db } from './db.js';
 import { sheet, closeSheet, toast } from './ui.js';
-import { esc, stepText, buildQueue } from './logic.js';
+import { esc, stepText, buildQueue, clubTag } from './logic.js';
 import { startRun } from './run.js';
 
 const $ = id => document.getElementById(id);
@@ -21,7 +21,7 @@ export async function askStart(routine, onExit) {
     startRun(routine, buildQueue(routine, weights, names), base, onExit);
   };
 
-  sheet(`<h3>Weight per club</h3><p class="muted">${esc(routine.name)}</p>${routine.desc ? `<p class="desc-full">${esc(routine.desc)}</p>` : ''}${stepper('w', last)}<p class="muted center">pounds</p>
+  sheet(`<h3>Weight per club</h3><p class="muted">${esc(routine.name)} ${clubTag(routine)}</p>${routine.desc ? `<p class="desc-full">${esc(routine.desc)}</p>` : ''}${stepper('w', last)}<p class="muted center">pounds</p>
     <button class="btn primary xl" data-a="ok">Continue</button>`, {
     adj,
     ok: () => {
