@@ -187,3 +187,5 @@ input[type=date] { color-scheme: dark; }
 .desc-field { margin-bottom: 14px; }
 .pick .btn.rest-pick { color: var(--warn); }
 .run .run-big.over { font-size: min(27vw, 20vh); }
+.run-cues { white-space: pre-line; overflow-wrap: anywhere; font-size: 20px; line-height: 1.35; color: var(--t1); background: var(--s1); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; margin: 8px 0; max-height: 16dvh; overflow-y: auto; flex-shrink: 0; }
+.run .run-big.with-cues { font-size: min(32vw, 15dvh); }

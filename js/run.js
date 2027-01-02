@@ -153,6 +153,7 @@ function finish(status) {
 }
 
 // ---------- screen ----------
+const cueBox = it => it.cues ? `<p class="run-cues">${esc(it.cues)}</p>` : '';
 function draw() {
   const it = R.queue[R.i], count = R.phase === 'count', reps = it.mode === 'reps';
   const where = `${R.i + 1} of ${R.queue.length}${it.rounds > 1 ? ` · Round ${it.round} of ${it.rounds}` : ''}`;
@@ -164,7 +165,7 @@ function draw() {
     const after = R.queue[R.i + 1], wait = waiting(it), secs = Math.floor(R.worked / 1000);
     body = `<h1 class="run-name">${R.over ? 'Rest over' : 'Rest'}</h1>
       <div id="big" class="run-big tnum ${R.over ? 'over' : ''}">${R.over ? `+${clock(secs - it.value)}` : clock(Math.max(0, it.value - secs))}</div>
-      ${after && (wait || R.announced) ? `<div class="run-upnext"><small>Your next movement is</small><b>${esc(after.name)}</b>${after.rest ? '' : `<span>${SIDES[after.side]} · ${targetText(after)}</span>`}</div>` : ''}
+      ${after && (wait || R.announced) ? `<div class="run-upnext"><small>Your next movement is</small><b>${esc(after.name)}</b>${after.rest ? '' : `<span>${SIDES[after.side]} · ${targetText(after)}</span>`}</div>${cueBox(after)}` : ''}
       ${R.paused ? '<p class="run-flag">Paused</p>' : ''}`;
     foot = `${wait && !R.paused ? `<button class="run-btn huge go" data-a="done">${after ? 'Next movement' : 'Finish'}</button>` : ''}
       <button class="run-btn ${wait && !R.paused ? '' : 'huge'} ${R.paused ? 'go' : ''}" data-a="${R.paused ? 'resume' : 'pause'}">${R.paused ? 'Resume' : 'Pause'}</button>`;
@@ -175,7 +176,8 @@ function draw() {
       <h1 class="run-name">${esc(it.name)}</h1>
       <p class="run-meta">${SIDES[it.side]} · ${lbText(it.weight)}${count ? ` · ${targetText(it)}` : ''}</p>
       ${count && R.changed ? `<p class="run-flag">New weight: ${lbText(it.weight)} per club</p>` : ''}
-      <div id="big" class="run-big tnum ${count ? 'count' : ''} ${!count && reps ? 'reps' : ''}">${big}</div>
+      ${cueBox(it)}
+      <div id="big" class="run-big tnum ${it.cues ? 'with-cues' : ''} ${count ? 'count' : ''} ${!count && reps ? 'reps' : ''}">${big}</div>
       ${!count && reps ? `<p class="run-unit">${it.side === 'alt' || it.side === 'both' ? 'reps each arm' : 'reps'}</p>` : ''}
       ${!count && R.announced ? `<div class="run-upnext"><small>Your next movement is</small><b>${esc(upNext().name)}</b><span>${upNext().rest ? '' : `${SIDES[upNext().side]} · `}${targetText(upNext())}</span></div>` : ''}
       ${R.paused ? '<p class="run-flag">Paused</p>' : ''}`;

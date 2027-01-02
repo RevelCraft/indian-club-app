@@ -46,11 +46,11 @@ const spokenTime = sec => [[Math.floor(sec / 60), 'minute'], [sec % 60, 'second'
 const SPOKEN_SIDES = { left: 'Left side', right: 'Right side', both: 'Both clubs', alt: 'Alternating' };
 
 // The whole run, one entry per movement performed. `weights` is per step and repeats every round.
-export function buildQueue(routine, weights, names) {
+export function buildQueue(routine, weights, names, cues = new Map()) {
   const rounds = routine.rounds || 1;
   const queue = Array.from({ length: rounds }, (_, r) => routine.steps.map((s, i) => ({
     name: names.get(s.movementId) || s.name, movementId: s.movementId, side: s.side, mode: s.mode, value: s.value,
-    weight: weights[i], round: r + 1, rounds, first: i === 0, rest: !!s.rest, auto: !!s.auto,
+    weight: weights[i], round: r + 1, rounds, first: i === 0, rest: !!s.rest, auto: !!s.auto, cues: cues.get(s.movementId) || '',
   }))).flat();
   // A rest keeps the weight you're holding, so a weight change is announced after it.
   let held = queue.find(x => !x.rest)?.weight;

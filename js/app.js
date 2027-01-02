@@ -108,7 +108,7 @@ function editor(r) {
     change: i => {
       const s = r.steps[+i], m = lib.find(x => x.id === s.movementId);
       if (s.rest) return restSheet({ ...s }, out => { r.steps[+i] = out; redraw(); });
-      stepSheet(nameOf(s), m?.sides || [s.side], { ...s }, out => { r.steps[+i] = out; redraw(); });
+      stepSheet(nameOf(s), m?.sides || [s.side], { ...s }, out => { r.steps[+i] = out; redraw(); }, m?.cues);
     },
     save: async () => {
       r.name = r.name.trim();
@@ -146,13 +146,13 @@ function restSheet(s, done) {
 }
 
 // Side and target for one step.
-function stepSheet(title, sides, s, done) {
+function stepSheet(title, sides, s, done, cues) {
   if (!sides.includes(s.side)) s.side = sides[0];
   const remembered = { time: 30, reps: 10, [s.mode]: s.value };
   const step = () => s.mode === 'time' ? 5 : 1;
   const read = () => { const el = $('val'); const v = el && Math.round(parseTime(el.value)); if (v > 0) s.value = Math.min(v, 3600); };
   const shown = () => s.mode === 'time' ? clock(s.value) : s.value;
-  const draw = () => sheet(`<h3>${esc(title)}</h3>
+  const draw = () => sheet(`<h3>${esc(title)}</h3>${cues ? `<p class="desc-full">${esc(cues)}</p>` : ''}
     ${sides.length > 1 ? `<div class="seg">${sides.map(k => `<button class="${k === s.side ? 'on' : ''}" data-a="side" data-v="${k}">${SIDES[k]}</button>`).join('')}</div>` : `<p class="muted">${SIDES[s.side]}</p>`}
     <div class="seg"><button class="${s.mode === 'time' ? 'on' : ''}" data-a="mode" data-v="time">Time</button><button class="${s.mode === 'reps' ? 'on' : ''}" data-a="mode" data-v="reps">Reps</button></div>
     <div class="stepper big"><button class="step" data-a="adj" data-v="-1">−${step()}</button><input id="val" class="num tnum" type="text" inputmode="numeric" autocomplete="off" value="${shown()}"><button class="step" data-a="adj" data-v="1">+${step()}</button></div>
@@ -176,7 +176,7 @@ async function library() {
   show(`<div class="page">
     ${topbar('Movements', true)}
     <div class="list">${lib.map(m => `<div class="item">
-      <button class="item-main" data-a="edit" data-v="${m.id}"><b>${esc(m.name)}</b><small>${m.sides.map(k => SIDES[k]).join(' · ')}</small></button>
+      <button class="item-main" data-a="edit" data-v="${m.id}"><b>${esc(m.name)}</b><small>${m.sides.map(k => SIDES[k]).join(' · ')}</small>${m.cues ? `<small class="desc">${esc(m.cues)}</small>` : ''}</button>
       <button class="icon-btn stop" data-a="del" data-v="${m.id}" aria-label="Remove ${esc(m.name)}">${icon.trash}</button></div>`).join('')}</div>
     <div class="foot-space"></div>
     <div class="sticky-foot"><button class="btn primary xl" data-a="add">Add movement</button></div>
@@ -197,6 +197,7 @@ function movementSheet(m, lib) {
   sheet(`<h3>${isNew ? 'Add movement' : 'Edit movement'}</h3>
     <label class="field"><span>Name</span><input id="mname" type="text" maxlength="60" value="${esc(m.name)}"></label>
     <div>${Object.entries(SIDES).map(([k, label]) => `<label class="check"><input type="checkbox" value="${k}" ${m.sides.includes(k) ? 'checked' : ''}>${label}</label>`).join('')}</div>
+    <label class="field desc-field"><span>Description/Cues (optional)</span><textarea id="mcues" rows="4" maxlength="500" placeholder="Technique, setup, things to watch">${esc(m.cues || '')}</textarea></label>
     <button class="btn primary" data-a="ok">Save</button>`, {
     ok: async () => {
       const name = $('mname').value.trim();
@@ -204,7 +205,7 @@ function movementSheet(m, lib) {
       if (!name) return toast('Name the movement');
       if (!sides.length) return toast('Pick at least one side option');
       if (lib.some(x => x.id !== m.id && x.name.toLowerCase() === name.toLowerCase())) return toast('That name already exists');
-      await db.put('movements', { ...m, name, sides });
+      await db.put('movements', { ...m, name, sides, cues: $('mcues').value.trim() });
       closeSheet(); library();
     },
   });
