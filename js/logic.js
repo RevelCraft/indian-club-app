@@ -30,7 +30,9 @@ export function targetText({ mode, value, side }) {
   if (mode === 'time') return clock(value);
   return `${value} rep${value === 1 ? '' : 's'}${side === 'alt' || side === 'both' ? ' each arm' : ''}`;
 }
-export const stepText = s => `${SIDES[s.side]} · ${targetText(s)}`;
+export const stepText = s => s.rest
+  ? `${clock(s.value)} · ${s.auto ? 'Starts next automatically' : 'Waits for you'}`
+  : `${SIDES[s.side]} · ${targetText(s)}`;
 
 export function copyName(name, taken) {
   let n = `${name} copy`, i = 2;
@@ -46,10 +48,14 @@ const SPOKEN_SIDES = { left: 'Left side', right: 'Right side', both: 'Both clubs
 // The whole run, one entry per movement performed. `weights` is per step and repeats every round.
 export function buildQueue(routine, weights, names) {
   const rounds = routine.rounds || 1;
-  return Array.from({ length: rounds }, (_, r) => routine.steps.map((s, i) => ({
+  const queue = Array.from({ length: rounds }, (_, r) => routine.steps.map((s, i) => ({
     name: names.get(s.movementId) || s.name, movementId: s.movementId, side: s.side, mode: s.mode, value: s.value,
-    weight: weights[i], round: r + 1, rounds, first: i === 0,
+    weight: weights[i], round: r + 1, rounds, first: i === 0, rest: !!s.rest, auto: !!s.auto,
   }))).flat();
+  // A rest keeps the weight you're holding, so a weight change is announced after it.
+  let held = queue.find(x => !x.rest)?.weight;
+  for (const x of queue) x.rest ? x.weight = held : held = x.weight;
+  return queue;
 }
 export function announcement(it, weightChanged) {
   return [
@@ -68,5 +74,6 @@ export function rowsFor(s) {
     s.routineName, s.status === 'early' ? 'Ended early' : 'Complete', clock(s.durationSec), s.weight];
   const result = { done: 'Done', skipped: 'Skipped', partial: 'Ended early' };
   const items = s.items.length ? s.items : [null];
-  return items.map(x => [...head, ...(x ? [x.round, x.name, SIDES[x.side], targetText(x), x.weight, result[x.status]] : ['', '', '', '', '', '']), s.notes || '']);
+  const cells = x => [x.round, x.name, x.rest ? '' : SIDES[x.side], x.rest ? `${targetText(x)} (rested ${clock(x.seconds)})` : targetText(x), x.rest ? '' : x.weight, result[x.status]];
+  return items.map(x => [...head, ...(x ? cells(x) : ['', '', '', '', '', '']), s.notes || '']);
 }

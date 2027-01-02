@@ -37,11 +37,11 @@ export async function askStart(routine, onExit) {
     <button class="btn primary xl" data-a="no">No, start</button>
     <button class="btn secondary xl" data-a="yes">Yes, adjust</button>`, { no: () => go(routine.steps.map(() => base)), yes: list });
   const list = () => sheet(`<h3>Weight by movement</h3>${routine.rounds > 1 ? '<p class="muted">Applies to every round.</p>' : ''}
-    <div class="wlist">${routine.steps.map((s, i) => `<div class="wrow"><span><b>${i + 1}. ${esc(names.get(s.movementId) || s.name)}</b><small>${stepText(s)}</small></span>${stepper('w' + i, base)}</div>`).join('')}</div>
+    <div class="wlist">${routine.steps.map((s, i) => s.rest ? '' : `<div class="wrow"><span><b>${i + 1}. ${esc(names.get(s.movementId) || s.name)}</b><small>${stepText(s)}</small></span>${stepper('w' + i, base)}</div>`).join('')}</div>
     <button class="btn primary xl" data-a="start">Start</button>`, {
     adj,
     start: () => {
-      const weights = routine.steps.map((_, i) => clean($('w' + i).value));
+      const weights = routine.steps.map((s, i) => s.rest ? base : clean($('w' + i).value));
       if (weights.includes(null)) return toast('Enter every weight in pounds');
       go(weights);
     },

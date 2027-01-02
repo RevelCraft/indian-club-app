@@ -185,3 +185,5 @@ input[type=date] { color-scheme: dark; }
 .club-seg { margin: 6px 0 16px; }
 .item-main .club { display: table; margin: 4px 0 2px; }
 .desc-field { margin-bottom: 14px; }
+.pick .btn.rest-pick { color: var(--warn); }
+.run .run-big.over { font-size: min(27vw, 20vh); }

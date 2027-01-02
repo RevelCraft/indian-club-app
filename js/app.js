@@ -10,6 +10,7 @@ import { SIDES, CLUBS, STARTERS, clubTag, clock, parseTime, liveTime, uid, esc, 
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 const movements = async () => (await db.all('movements')).sort(byName);
+const moves = r => r.steps.filter(s => !s.rest);
 const topbar = (title, back) => `<div class="topbar">${back ? `<button class="icon-btn" data-a="back" aria-label="Back">${icon.back}</button>` : ''}<span class="brand">${title}</span>${back ? '' : `<button class="icon-btn" data-a="history" aria-label="History">${icon.history}</button><button class="icon-btn" data-a="library" aria-label="Movements">${icon.list}</button><button class="icon-btn" data-a="settings" aria-label="Settings">${icon.gear}</button>`}</div>`;
 const $ = id => document.getElementById(id);
 
@@ -23,7 +24,7 @@ async function home() {
     <div id="update">${updateBanner()}</div>
     <div id="backup">${backupBanner()}</div>
     ${routines.length ? `<div class="list">${routines.map(r => `<div class="routine">
-        <div class="routine-top"><button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b>${clubTag(r)}<small>${r.steps.length} movement${r.steps.length === 1 ? '' : 's'}${r.rounds > 1 ? ` · ${r.rounds} rounds` : ''} · ${esc([...new Set(r.steps.map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small>${r.desc ? `<small class="desc">${esc(r.desc)}</small>` : ''}</button>
+        <div class="routine-top"><button class="item-main" data-a="edit" data-v="${r.id}"><b>${esc(r.name)}</b>${clubTag(r)}<small>${moves(r).length} movement${moves(r).length === 1 ? '' : 's'}${r.rounds > 1 ? ` · ${r.rounds} rounds` : ''} · ${esc([...new Set(moves(r).map(s => names.get(s.movementId) || s.name))].slice(0, 3).join(', '))}</small>${r.desc ? `<small class="desc">${esc(r.desc)}</small>` : ''}</button>
           <button class="icon-btn" data-a="copy" data-v="${r.id}" aria-label="Copy ${esc(r.name)}">${icon.repeat}</button>
           <button class="icon-btn stop" data-a="del" data-v="${r.id}" aria-label="Delete ${esc(r.name)}">${icon.trash}</button></div>
         <button class="btn primary" data-a="start" data-v="${r.id}">Start</button></div>`).join('')}</div>`
@@ -98,20 +99,22 @@ function editor(r) {
     rounds: d => { r.rounds = Math.max(1, Math.min(20, (r.rounds || 1) + +d)); $('rcount').textContent = r.rounds; },
     dup: i => { r.steps.splice(+i + 1, 0, { ...r.steps[+i], id: uid() }); redraw(); },
     rm: i => { r.steps.splice(+i, 1); redraw(); },
-    add: () => sheet(`<h3>Add movement</h3><div class="pick">${lib.map(m => `<button class="btn secondary" data-a="m" data-v="${m.id}">${esc(m.name)}</button>`).join('') || '<p class="muted">Your library is empty. Add a movement from the home screen.</p>'}</div>`,
-      { m: id => {
-        const m = lib.find(x => x.id === id), prev = r.steps.at(-1);
+    add: () => sheet(`<h3>Add movement</h3><div class="pick"><button class="btn secondary rest-pick" data-a="rest">Rest</button>${lib.map(m => `<button class="btn secondary" data-a="m" data-v="${m.id}">${esc(m.name)}</button>`).join('') || '<p class="muted">Your library is empty. Add a movement from the home screen.</p>'}</div>`,
+      { rest: () => restSheet({ id: uid(), movementId: 'rest', name: 'Rest', rest: true, auto: false, mode: 'time', value: r.steps.findLast(s => s.rest)?.value || 60 }, s => { r.steps.push(s); redraw(); }),
+        m: id => {
+        const m = lib.find(x => x.id === id), prev = moves(r).at(-1);
         stepSheet(m.name, m.sides, { id: uid(), movementId: m.id, name: m.name, side: m.sides.includes('both') ? 'both' : m.sides[0], mode: prev?.mode || 'time', value: prev?.value || 30 }, s => { r.steps.push(s); redraw(); });
       } }),
     change: i => {
       const s = r.steps[+i], m = lib.find(x => x.id === s.movementId);
+      if (s.rest) return restSheet({ ...s }, out => { r.steps[+i] = out; redraw(); });
       stepSheet(nameOf(s), m?.sides || [s.side], { ...s }, out => { r.steps[+i] = out; redraw(); });
     },
     save: async () => {
       r.name = r.name.trim();
       r.desc = r.desc.trim();
       if (!r.name) { toast('Name your routine'); return $('rname').focus(); }
-      if (!r.steps.length) return toast('Add at least one movement');
+      if (!moves(r).length) return toast('Add at least one movement');
       r.steps.forEach(s => s.name = nameOf(s));
       await db.put('routines', r); toast('Saved'); home();
     },
@@ -121,6 +124,25 @@ function editor(r) {
   });
   $('app').oninput = e => { if (e.target.id === 'rname') r.name = e.target.value;
     if (e.target.id === 'rdesc') r.desc = e.target.value; };
+}
+
+// Length of a rest, and what happens when it runs out.
+function restSheet(s, done) {
+  const read = () => { const v = Math.round(parseTime($('val').value)); if (v > 0) s.value = Math.min(v, 3600); };
+  const draw = () => sheet(`<h3>Rest</h3>
+    <div class="stepper big"><button class="step" data-a="adj" data-v="-5">−5</button><input id="val" class="num tnum" type="text" inputmode="numeric" autocomplete="off" value="${clock(s.value)}"><button class="step" data-a="adj" data-v="5">+5</button></div>
+    <p class="muted center">minutes : seconds</p>
+    <p class="muted small">When time is up</p>
+    <div class="seg"><button class="${s.auto ? '' : 'on'}" data-a="auto" data-v="">Wait for me</button><button class="${s.auto ? 'on' : ''}" data-a="auto" data-v="1">Start automatically</button></div>
+    <button class="btn primary" data-a="ok">Done</button>`, {
+    adj: d => { read(); s.value = Math.max(1, Math.min(3600, s.value + +d)); $('val').value = clock(s.value); },
+    auto: v => { read(); s.auto = !!v; draw(); },
+    ok: () => { read(); closeSheet(); done(s); },
+  }, () => {
+    liveTime($('val'));
+    $('val').onchange = () => { read(); $('val').value = clock(s.value); };
+  });
+  draw();
 }
 
 // Side and target for one step.

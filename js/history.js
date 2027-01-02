@@ -12,7 +12,7 @@ export function itemList(log) {
   return `<div class="list">${log.items.map((x, i) => {
     const mark = x.status === 'skipped' ? 'Skipped' : x.status === 'partial' ? `Ended early${x.seconds ? ` at ${clock(x.seconds)}` : ''}` : '';
     const head = (rounds > 1 || x.round > 1) && x.round !== log.items[i - 1]?.round ? `<p class="eyebrow round-head">Round ${x.round}</p>` : '';
-    return `${head}<div class="sum-row"><span><b>${esc(x.name)}</b><small>${SIDES[x.side]} · ${targetText(x)} · ${x.weight} lb</small></span><em>${mark}</em></div>`;
+    return `${head}<div class="sum-row"><span><b>${esc(x.name)}</b><small>${x.rest ? `Rested ${clock(x.seconds)} · set to ${targetText(x)}` : `${SIDES[x.side]} · ${targetText(x)} · ${x.weight} lb`}</small></span><em>${mark}</em></div>`;
   }).join('')}</div>`;
 }
 
